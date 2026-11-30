@@ -219,7 +219,7 @@ mod tests {
     use super::*;
     use crate::pipeline::PipelineState;
     use crate::pipeline::testing::{
-        MemoryIo, TestTranslator, incoming_config, outgoing_config, recorder, states,
+        MemoryIo, TestTranslator, incoming_config, outgoing_config, recorder, states, wait_until,
     };
 
     fn plan(
@@ -413,7 +413,7 @@ mod tests {
         let manager = Arc::new(PipelineManager::new());
         let io = Arc::new(MemoryIo::new());
         let translator = TestTranslator::echo();
-        let (events, _recorded) = recorder();
+        let (events, recorded) = recorder();
         manager
             .start(
                 Direction::Outgoing,
@@ -422,23 +422,39 @@ mod tests {
             )
             .await
             .unwrap();
+        // The trailing silence is paced by the input's clock: with the input held, the graceful
+        // stop cannot finish on its own (only after the 10 s drain limit), however slow the
+        // machine is.
+        io.input_held.store(true, Ordering::Relaxed);
 
         let stopping = {
             let manager = Arc::clone(&manager);
             tokio::spawn(async move { manager.stop(Direction::Outgoing).await })
         };
-        tokio::time::sleep(Duration::from_millis(200)).await;
-        assert_eq!(
-            manager.status(Direction::Outgoing).state,
-            PipelineState::Stopping
+        wait_until("the outgoing direction is stopping", || {
+            manager.status(Direction::Outgoing).state == PipelineState::Stopping
+        })
+        .await;
+        assert!(
+            !stopping.is_finished(),
+            "the graceful stop is still running"
         );
         let started = Instant::now();
         assert!(manager.shutdown(Duration::from_secs(5)).await);
         stopping.await.unwrap();
 
-        // The 1.5 s of trailing silence was not waited for.
+        // The trailing silence was not waited for.
         assert!(started.elapsed() < Duration::from_millis(1200));
         assert_nothing_left(&io, &translator, &events);
         assert!(io.input_stopped.load(Ordering::Relaxed));
+        assert_eq!(
+            states(&recorded.lock().unwrap()),
+            [
+                PipelineState::Connecting,
+                PipelineState::Live,
+                PipelineState::Stopping,
+                PipelineState::Idle
+            ]
+        );
     }
 }

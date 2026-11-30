@@ -1480,7 +1480,7 @@ mod tests {
     use crate::pipeline::PipelineState;
     use crate::pipeline::testing::{
         MemoryIo, Plan, ScriptedTranslator, TestTranslator, discord, incoming_config_from,
-        outgoing_config, quick_reconnect, recorder, states, statuses,
+        outgoing_config, quick_reconnect, recorder, states, statuses, wait_until,
     };
     use crate::translator::FakeTranslator;
     use crate::translator::live::input_channel;
@@ -1995,14 +1995,21 @@ mod tests {
                 .await
                 .unwrap();
         tokio::time::sleep(Duration::from_millis(300)).await;
+        // The trailing silence is paced by the input's clock: with the input held, the graceful
+        // stop cannot finish on its own, however slow the machine is.
+        io.input_held.store(true, Ordering::Relaxed);
         let handle = pipeline.stop_handle();
-        let stopping = Instant::now();
         let stop = tokio::spawn(pipeline.stop());
-        tokio::time::sleep(Duration::from_millis(200)).await;
+        wait_until("the pipeline is stopping", || {
+            states(&recorded.lock().unwrap()).contains(&PipelineState::Stopping)
+        })
+        .await;
+        assert!(!stop.is_finished(), "the graceful stop is still running");
+        let stopping = Instant::now();
         handle.stop_now();
         stop.await.unwrap();
 
-        // Well before the 1.5 s of trailing silence would have been sent.
+        // The trailing silence was not waited for.
         assert!(stopping.elapsed() < Duration::from_millis(1200));
         assert_eq!(io.streams_alive(), 0);
         assert_eq!(
