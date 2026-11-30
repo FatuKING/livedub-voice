@@ -118,7 +118,11 @@ export interface VoiceActivitySettings {
  * `src-tauri/src/hotkeys/mod.rs`.
  */
 export type HotkeyAction =
-  "toggleIncoming" | "toggleOutgoing" | "toggleBoth" | "pushToTalk";
+  | "toggleIncoming"
+  | "toggleOutgoing"
+  | "toggleBoth"
+  | "pushToTalk"
+  | "toggleOverlay";
 
 /** Global keyboard shortcuts. */
 export interface HotkeySettings {
@@ -129,6 +133,38 @@ export interface HotkeySettings {
   bindings: Partial<Record<HotkeyAction, string | null>>;
   /** A short, quiet sound in the headphones when a shortcut turns a direction on or off. */
   soundCues: boolean;
+}
+
+/** Which translations the captions overlay shows. */
+export type OverlayDirections = "incoming" | "outgoing" | "both";
+
+/** Where the overlay window was last, in physical pixels (kept by the core). */
+export interface OverlayBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Windows' name of the monitor it was on; `null` when unknown. */
+  monitor: string | null;
+}
+
+/**
+ * The floating captions overlay. Owned by the core: saving the settings never changes it; it
+ * changes through {@link setOverlay} (which applies at once) and when the window is moved.
+ * Mirrors `OverlaySettings` in `src-tauri/src/settings/mod.rs`.
+ */
+export interface OverlaySettings {
+  /** The overlay window is shown. */
+  enabled: boolean;
+  directions: OverlayDirections;
+  /** Caption text size in CSS pixels, 16–64. */
+  fontSize: number;
+  /** Opacity of the dark plate behind the text, 0–100. */
+  backgroundOpacity: number;
+  /** Locked = clicks go through it; unlocked = it can be moved and resized. */
+  locked: boolean;
+  /** Its last position and size; `null` = the default place. */
+  bounds: OverlayBounds | null;
 }
 
 /**
@@ -146,6 +182,8 @@ export interface Settings {
   spendingCap: SpendingCapSettings;
   voiceActivity: VoiceActivitySettings;
   hotkeys: HotkeySettings;
+  /** The captions overlay. Owned by the core: saving the settings keeps the core's copy. */
+  overlay: OverlaySettings;
   /** Closing the window quits the app (off = it hides to the tray and keeps translating). */
   closeQuitsApp: boolean;
   /** The one-off tray notice was shown. Owned by the core: saving never turns it back off. */
@@ -155,6 +193,39 @@ export interface Settings {
    * {@link completeOnboarding} sets it.
    */
   onboardingCompleted: boolean;
+}
+
+/** Calls `handler` with the settings each time the panel saves them. */
+export function onSettingsSaved(
+  handler: (settings: Settings) => void,
+): Promise<UnlistenFn> {
+  return listen<Settings>("settings-saved", (event) => handler(event.payload));
+}
+
+/** A change to the captions overlay; missing fields stay as they are. */
+export type OverlayPatch = Partial<Omit<OverlaySettings, "bounds">>;
+
+/**
+ * Changes the captions overlay and applies it at once (shows, hides or locks the window),
+ * resolving with the new overlay settings. Every window gets them through
+ * {@link onOverlaySettings}.
+ */
+export function setOverlay(patch: OverlayPatch): Promise<OverlaySettings> {
+  return invoke<OverlaySettings>("set_overlay", { patch });
+}
+
+/** Puts the captions overlay back at its default place (bottom center of the main monitor). */
+export function resetOverlayPosition(): Promise<OverlaySettings> {
+  return invoke<OverlaySettings>("reset_overlay_position");
+}
+
+/** Calls `handler` whenever the captions overlay settings change (from any window, the tray or a shortcut). */
+export function onOverlaySettings(
+  handler: (overlay: OverlaySettings) => void,
+): Promise<UnlistenFn> {
+  return listen<OverlaySettings>("overlay-settings", (event) =>
+    handler(event.payload),
+  );
 }
 
 /** Fetches the current settings from the core. */
@@ -625,6 +696,8 @@ export interface TrayLabels {
   quit: string;
   incoming: string;
   outgoing: string;
+  /** The captions overlay's check item. */
+  overlay: string;
   states: Record<PipelineState, string>;
 }
 

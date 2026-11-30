@@ -115,7 +115,7 @@ describe("App", () => {
     invokeMock.mockImplementation((command) => {
       if (command === "get_settings") {
         return Promise.resolve({
-          version: 6,
+          version: 7,
           uiLanguage: "system",
           incoming: {
             enabled: false,

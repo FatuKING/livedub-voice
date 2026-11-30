@@ -66,7 +66,7 @@ function setup({
   outgoingState = "idle",
 }: Setup = {}) {
   const settings: Settings = {
-    version: 6,
+    version: 7,
     uiLanguage: "en",
     incoming: {
       enabled: false,
@@ -88,6 +88,14 @@ function setup({
     closeQuitsApp: false,
     trayNoticeShown: false,
     onboardingCompleted: true,
+    overlay: {
+      enabled: false,
+      directions: "incoming",
+      fontSize: 28,
+      backgroundOpacity: 70,
+      locked: true,
+      bounds: null,
+    },
   };
   const answers: Record<string, unknown> = {
     get_settings: settings,
@@ -334,5 +342,26 @@ describe("HomeScreen push-to-talk", () => {
     expect(
       screen.getByText("Start the outgoing translation to talk with F8."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("HomeScreen captions overlay", () => {
+  it("turns the overlay on at once and shows its shortcut", async () => {
+    setup();
+    const toggle = await screen.findByRole("switch", {
+      name: "Captions overlay",
+    });
+    await vi.waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).not.toBeChecked();
+    expect(
+      await screen.findByText(/Shortcut: Ctrl \+ Alt \+ T\./),
+    ).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+
+    expect(toggle).toBeChecked();
+    expect(invokeMock).toHaveBeenCalledWith("set_overlay", {
+      patch: { enabled: true },
+    });
   });
 });

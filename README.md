@@ -33,11 +33,11 @@ Translation is done by OpenAI's `gpt-realtime-translate` model, using your own A
 - Choose which app to listen to (Discord, Teams, a browser, a game…) or capture the whole system.
 - Works with any virtual audio cable for the outgoing microphone.
 - Adjustable volume of the original audio (ducking).
-- Live captions of the translations.
+- Live captions of the translations, in the panel and, optionally, in a floating captions overlay over your call or game (click-through, movable and resizable; works over windowed and borderless-fullscreen games, not exclusive fullscreen).
 - Usage panel: minutes translated and estimated cost, per session and historical, with an optional spending cap.
 - Voice detection: silence is not sent to OpenAI, and a direction that hears nobody for a while (5 minutes by default) turns itself off.
 - Runs in the system tray like Discord: closing the window keeps the translations going, and the tray menu starts, stops or quits them.
-- Global keyboard shortcuts that work while a game or call has the focus: turn incoming, outgoing or both on and off (by default `Ctrl+Alt+I`, `Ctrl+Alt+O`, `Ctrl+Alt+B`), with an optional quiet sound cue. Optional push-to-talk for the outgoing direction (hold `F8` by default): only what you say while holding it is sent.
+- Global keyboard shortcuts that work while a game or call has the focus: turn incoming, outgoing or both on and off (by default `Ctrl+Alt+I`, `Ctrl+Alt+O`, `Ctrl+Alt+B`) and show or hide the captions overlay (`Ctrl+Alt+T`), with an optional quiet sound cue. Optional push-to-talk for the outgoing direction (hold `F8` by default): only what you say while holding it is sent.
 - Your API key is stored in Windows Credential Manager, never in plain text.
 - No telemetry: audio goes only to OpenAI. No game process injection, so it is safe with anti-cheat systems.
 
@@ -72,7 +72,7 @@ Your settings and usage history live in `%APPDATA%\io.github.fatuking.livedubvoi
 
 ### Keyboard shortcuts and push-to-talk
 
-Set them in _Settings → Keyboard shortcuts_: click a shortcut, press the new combination (Esc cancels), then **Save**. Each one can be cleared, and **Reset to defaults** brings back `Ctrl+Alt+I` / `Ctrl+Alt+O` / `Ctrl+Alt+B`.
+Set them in _Settings → Keyboard shortcuts_: click a shortcut, press the new combination (Esc cancels), then **Save**. Each one can be cleared, and **Reset to defaults** brings back `Ctrl+Alt+I` / `Ctrl+Alt+O` / `Ctrl+Alt+B` / `Ctrl+Alt+T`.
 
 - They work with the window hidden in the tray and a game in the foreground (also full-screen borderless). They use Windows' `RegisterHotKey`: no keyboard hook and nothing injected into other apps, so they are safe with anti-cheat systems.
 - While LiveDub Voice runs, Windows **takes** these combinations from every other app. Letters, numbers and other typing keys therefore need `Ctrl`, `Alt` or `Win`; function keys (`F1`–`F24`), `Pause`, `Scroll Lock` and `Insert` also work alone.
@@ -80,6 +80,14 @@ Set them in _Settings → Keyboard shortcuts_: click a shortcut, press the new c
 - A modifier on its own (just `Ctrl`) and mouse buttons cannot be shortcuts. To use a mouse side button, map it to `F13`–`F24` in the mouse's software.
 
 **Push-to-talk** (_Settings → Outgoing → Send your voice → Push-to-talk_): start the outgoing translation as usual; while it runs, only what you say while holding the key (plus about a second after you let go, so the phrase gets finished) is sent and billed. While the outgoing translation is off, the key does nothing.
+
+### Captions overlay
+
+Turn it on from Home, _Settings → Captions overlay_, the tray menu or `Ctrl+Alt+T`. A small window stays on top of your screen and shows the last two lines of the translation: what others say (default), what you say, or both. It never takes the focus from your game.
+
+- **Locked** (default): clicks go through it to the app below. **Unlock to move and resize** it: drag it anywhere, drag its corner to resize it, then press **Lock**. It comes back where you left it, also on a second monitor; **Reset position** puts it back at the bottom of the main screen.
+- Choose the text size and how dark the background is; changes apply at once.
+- It shows over windowed and **borderless fullscreen** games. It cannot show over a game in **exclusive fullscreen** (that would need injecting into the game, which LiveDub Voice never does): switch the game to borderless or windowed fullscreen.
 
 ## Development
 

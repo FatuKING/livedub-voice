@@ -92,7 +92,7 @@ Weights: 400 body, 600 labels and buttons, 700 titles and chips.
 
 - **Spacing:** 4px grid, `--space-1` (4px) to `--space-10` (40px).
 - **Radius:** `--radius-sm` 6px (inputs), `--radius-md` 10px (buttons, nav items, notices), `--radius-lg` 14px (cards), `--radius-pill` (chips, pills, toggles).
-- **Motion:** `--duration-fast` 120ms, `--duration-normal` 200ms, `--easing-standard`. Only small color/position transitions. With `prefers-reduced-motion: reduce` durations drop to 0.
+- **Motion:** `--duration-fast` 120ms, `--duration-normal` 200ms, `--duration-slow` 600ms (only captions fading out), `--easing-standard`. Only small color/position transitions. With `prefers-reduced-motion: reduce` durations drop to 0.
 - **Elevation:** a single `--shadow-sm`. Do not add more.
 
 ## Components
@@ -136,6 +136,25 @@ The onboarding replaces the navigation with a `Stepper` in the same sidebar, so 
 | Virtual cable | ![Cable, light](images/onboarding/4-cable-found-light.jpg)     | ![Cable, dark](images/onboarding/4-cable-found-dark.jpg)     |
 | Privacy       | ![Privacy, light](images/onboarding/5-privacy-light.jpg)       | ![Privacy, dark](images/onboarding/5-privacy-dark.jpg)       |
 | Quick guide   | ![Guide, light](images/onboarding/6-guide-light.jpg)           | ![Guide, dark](images/onboarding/6-guide-dark.jpg)           |
+
+## Captions overlay
+
+The captions overlay (`captions.html`, `src/captions/`) is a transparent window over games and calls, so it breaks two rules on purpose: it is **always dark** (`data-theme="dark"` on its `<html>`: a dark plate with light text reads over any background), and it has a text shadow (`--shadow-caption-text`) so the text survives a light or busy background even with the plate at 0 %.
+
+- Each direction is a plate of `--color-bg` at the chosen opacity (`color-mix`), with a left accent in its color (teal incoming, coral outgoing) and, when both are shown, a small uppercase "Others" / "You" label in that color. Text: Plus Jakarta Sans semibold at the chosen size, `--line-height-captions`, centered, the last two lines.
+- Lines fade out with `--duration-slow` after a few seconds without text.
+- Unlocked, it gets a dashed `--color-sun` frame, a "Drag to move" chip, a sun "Lock" pill and a corner grip; an example caption shows its size and place.
+
+| Background | Locked                                                             | Unlocked                                                               |
+| ---------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| Dark       | ![Overlay, dark, locked](images/overlay/overlay-dark-locked.jpg)   | ![Overlay, dark, unlocked](images/overlay/overlay-dark-unlocked.jpg)   |
+| Light      | ![Overlay, light, locked](images/overlay/overlay-light-locked.jpg) | ![Overlay, light, unlocked](images/overlay/overlay-light-unlocked.jpg) |
+
+Its controls live in a Settings card outside the settings form (changes apply at once, like the app language) and in a switch on Home:
+
+| Settings                                                          | Home                                            |
+| ----------------------------------------------------------------- | ----------------------------------------------- |
+| ![Captions overlay settings](images/overlay/settings-overlay.jpg) | ![Home switch](images/overlay/home-overlay.jpg) |
 
 ## Layout
 
