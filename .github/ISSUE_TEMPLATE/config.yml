@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Setup guides, FAQ and troubleshooting
+    url: https://github.com/FatuKING/livedub-voice#readme
+    about: How to set up Discord, Meet, Teams, WhatsApp Web and games, costs, and fixes for common problems.
+  - name: Report a security vulnerability
+    url: https://github.com/FatuKING/livedub-voice/security/policy
+    about: Please report security issues privately, not in a public issue.
