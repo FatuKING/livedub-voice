@@ -81,9 +81,9 @@ Translation is done by OpenAI's [`gpt-realtime-translate`](https://developers.op
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: light)" srcset="docs/images/onboarding/4-cable-found-light.jpg">
-        <img alt="First-run setup: the virtual cable step found VB-CABLE" src="docs/images/onboarding/4-cable-found-dark.jpg">
+        <img alt="First-run setup: the virtual microphone step found VB-CABLE" src="docs/images/onboarding/4-cable-found-dark.jpg">
       </picture>
-      <p align="center"><b>First-run setup</b>: key, headphones, cable</p>
+      <p align="center"><b>First-run setup</b>: key, headphones, virtual mic</p>
     </td>
   </tr>
   <tr>
@@ -148,10 +148,9 @@ The first launch walks you through a short setup. Every step can be skipped and 
 
 1. **Welcome and app language** (System, English or Spanish).
 2. **OpenAI API key:** create one at [platform.openai.com/api-keys](https://platform.openai.com/api-keys) and paste it. LiveDub Voice checks it for free (no credits spent) and stores it in Windows Credential Manager.
-3. **Headphones:** choose them later in _Settings → Incoming → Headphones_.
-4. **Virtual cable:** if a cable is found, its playback side (_CABLE Input_ for VB-CABLE) becomes the outgoing output; if not, a link to VB-CABLE.
-5. **Privacy and consent** (see [below](#privacy-and-consent)).
-6. **Quick guide**, also available on Home under **How to use**.
+3. **Headphones:** pick them right there; the translation of others plays on them.
+4. **Virtual microphone:** if a virtual cable is found, LiveDub Voice sends your translated voice to it (_CABLE Input_ for VB-CABLE) and tells you which microphone to pick in your call (_CABLE Output_); if not, three short steps to install VB-CABLE.
+5. **Privacy and guide:** what is sent where (see [below](#privacy-and-consent)) and the quick guide, also available on Home under **How to use**.
 
 ### 2. The two halves of every setup
 

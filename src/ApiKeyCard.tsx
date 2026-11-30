@@ -80,15 +80,18 @@ function describe(
 }
 
 export interface ApiKeyCardProps {
-  /** Show the paragraph about where to get a key and what it costs (the onboarding has its own). */
-  showIntro?: boolean;
+  /**
+   * Render the key form without its own card, header and intro, inside a card of the caller's
+   * (the onboarding's key step, which explains where to get a key and what it costs itself).
+   */
+  bare?: boolean;
 }
 
 /**
  * OpenAI API key: save and validate, re-check and remove. The key is stored by the core in
  * Windows Credential Manager; the panel only ever sees its last four characters.
  */
-function ApiKeyCard({ showIntro = true }: ApiKeyCardProps) {
+function ApiKeyCard({ bare = false }: ApiKeyCardProps) {
   const { t, rich, format } = useI18n();
   const [status, setStatus] = useState<ApiKeyStatus | null>(null);
   const [state, setState] = useState<KeyState>({ kind: "loading" });
@@ -177,36 +180,16 @@ function ApiKeyCard({ showIntro = true }: ApiKeyCardProps) {
     state.kind === "checked" ? describe(state.validation, t) : null;
   const hasKey = status?.hasKey ?? false;
 
-  return (
-    <Card
-      className="ld-api-key"
-      eyebrow={t("apiKey.eyebrow")}
-      title={t("apiKey.title")}
-      aria-label={t("apiKey.ariaLabel")}
-      aside={<StatusPill tone={pill.tone}>{pill.label}</StatusPill>}
-    >
-      {showIntro && (
-        <p className="ld-api-key__intro">
-          {t("apiKey.intro", {
-            price: format.currency(PRICE_PER_MINUTE_USD, {
-              maximumFractionDigits: 3,
-            }),
-            // Both directions on: 2 × 60 minutes.
-            hourly: format.currency(PRICE_PER_MINUTE_USD * 120, {
-              maximumFractionDigits: 0,
-            }),
-          })}
-        </p>
-      )}
-
-      {hasKey && status?.last4 != null && (
-        <p className="ld-api-key__saved">
-          {rich("apiKey.savedKey", {
-            key: <span className="mono">sk-…{status.last4}</span>,
-          })}
-        </p>
-      )}
-
+  const savedKey = hasKey && status?.last4 != null && (
+    <p className="ld-api-key__saved">
+      {rich("apiKey.savedKey", {
+        key: <span className="mono">sk-…{status.last4}</span>,
+      })}
+    </p>
+  );
+  const pillElement = <StatusPill tone={pill.tone}>{pill.label}</StatusPill>;
+  const body = (
+    <>
       {result && <Notice tone={result.tone}>{result.text}</Notice>}
 
       <form
@@ -278,6 +261,46 @@ function ApiKeyCard({ showIntro = true }: ApiKeyCardProps) {
       )}
 
       {error && <Notice tone="error">{failureText(error, t)}</Notice>}
+    </>
+  );
+
+  if (bare) {
+    return (
+      <div
+        className="ld-api-key ld-api-key--bare"
+        role="group"
+        aria-label={t("apiKey.ariaLabel")}
+      >
+        <div className="ld-api-key__status">
+          {pillElement}
+          {savedKey}
+        </div>
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <Card
+      className="ld-api-key"
+      eyebrow={t("apiKey.eyebrow")}
+      title={t("apiKey.title")}
+      aria-label={t("apiKey.ariaLabel")}
+      aside={pillElement}
+    >
+      <p className="ld-api-key__intro">
+        {t("apiKey.intro", {
+          price: format.currency(PRICE_PER_MINUTE_USD, {
+            maximumFractionDigits: 3,
+          }),
+          // Both directions on: 2 × 60 minutes.
+          hourly: format.currency(PRICE_PER_MINUTE_USD * 120, {
+            maximumFractionDigits: 0,
+          }),
+        })}
+      </p>
+      {savedKey}
+      {body}
     </Card>
   );
 }

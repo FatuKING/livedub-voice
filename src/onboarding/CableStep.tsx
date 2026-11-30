@@ -1,58 +1,48 @@
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import Button from "../components/Button";
 import Card from "../components/Card";
 import Notice from "../components/Notice";
+import Perforation from "../components/Perforation";
 import Select from "../components/Select";
 import StatusPill from "../components/StatusPill";
-import { useT } from "../i18n/context";
+import { useI18n } from "../i18n/context";
 import { failureText, type Failure } from "../i18n/errors";
-import {
-  getSettings,
-  listAudioDevices,
-  saveSettings,
-  type AudioDevice,
-} from "../lib/api";
+import { getSettings, listAudioDevices, type AudioDevice } from "../lib/api";
 import {
   VB_CABLE_URL,
+  cableMicName,
+  chooseOutputDevice,
   preferredCable,
   virtualCableOutputs,
 } from "../lib/onboarding";
-import { LinkButton } from "./steps";
-
-/** Makes `id` the outgoing output, on top of the latest saved settings. */
-async function chooseOutgoingOutput(id: string) {
-  const latest = await getSettings();
-  if (latest.outgoing.outputDeviceId === id) return;
-  await saveSettings({
-    ...latest,
-    outgoing: { ...latest.outgoing, outputDeviceId: id },
-  });
-}
+import LinkButton from "./LinkButton";
+import { useOpenUrl } from "./useOpenUrl";
 
 /**
- * Step 4: the virtual cable for the outgoing translation. A cable found is chosen as the
- * outgoing output right away (the one already chosen, if it is a cable); without one, the step
- * explains how to install VB-CABLE and can look again.
+ * Step 4: the virtual microphone (a virtual cable) for the outgoing translation. A cable found is
+ * chosen as the outgoing output right away (the one already chosen, if it is a cable) and the
+ * step names the microphone to pick in the call; without one, it explains how to install
+ * VB-CABLE and can look again.
  */
 function CableStep() {
-  const t = useT();
-  /** Cables found; `null` while looking. */
-  const [cables, setCables] = useState<AudioDevice[] | null>(null);
+  const { t, rich } = useI18n();
+  /** Every audio device; `null` while looking. */
+  const [devices, setDevices] = useState<AudioDevice[] | null>(null);
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [chosen, setChosen] = useState(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<Failure | null>(null);
   /** Bumped by "Check again" to look once more. */
   const [attempt, setAttempt] = useState(0);
+  const [open, openError] = useOpenUrl();
 
   async function choose(id: string) {
     setChosenId(id);
     setChosen(false);
     setError(null);
     try {
-      await chooseOutgoingOutput(id);
+      await chooseOutputDevice("outgoing", id);
       setChosen(true);
     } catch (reason: unknown) {
       setError({ key: "onboarding.cable.saveError", reason });
@@ -62,14 +52,16 @@ function CableStep() {
   useEffect(() => {
     let current = true;
     Promise.all([listAudioDevices(), getSettings()])
-      .then(async ([devices, settings]) => {
+      .then(async ([list, settings]) => {
         if (!current) return;
-        const found = virtualCableOutputs(devices);
-        const cable = preferredCable(found, settings.outgoing.outputDeviceId);
-        setCables(found);
+        const cable = preferredCable(
+          virtualCableOutputs(list),
+          settings.outgoing.outputDeviceId,
+        );
+        setDevices(list);
         if (!cable) return;
         setChosenId(cable.id);
-        await chooseOutgoingOutput(cable.id).then(
+        await chooseOutputDevice("outgoing", cable.id).then(
           () => current && setChosen(true),
           (reason: unknown) =>
             current && setError({ key: "onboarding.cable.saveError", reason }),
@@ -77,7 +69,7 @@ function CableStep() {
       })
       .catch((reason: unknown) => {
         if (!current) return;
-        setCables((known) => known ?? []);
+        setDevices((known) => known ?? []);
         setError({ key: "onboarding.cable.listError", reason });
       })
       .finally(() => {
@@ -94,19 +86,13 @@ function CableStep() {
     setAttempt((value) => value + 1);
   }
 
-  function download() {
-    openUrl(VB_CABLE_URL).catch((reason: unknown) =>
-      setError({ key: "onboarding.cable.openError", reason }),
-    );
-  }
-
   const errorNotice = error && (
     <Notice tone="error">{failureText(error, t)}</Notice>
   );
 
-  if (cables === null) {
+  if (devices === null) {
     return (
-      <Card direction="outgoing" eyebrow={t("onboarding.cable.eyebrow")}>
+      <Card direction="outgoing">
         <p role="status" className="ld-onboarding__muted">
           {t("onboarding.cable.searching")}
         </p>
@@ -114,29 +100,36 @@ function CableStep() {
     );
   }
 
+  const cables = virtualCableOutputs(devices);
   const cable = cables.find((device) => device.id === chosenId);
   if (cable) {
+    const mic = cableMicName(cable, devices);
     return (
-      <Card
-        direction="outgoing"
-        eyebrow={t("onboarding.cable.eyebrow")}
-        title={t("onboarding.cable.foundTitle")}
-        aside={<StatusPill>{t("onboarding.cable.ready")}</StatusPill>}
-      >
-        <p>{t("onboarding.cable.foundText", { name: cable.name })}</p>
+      <Card direction="outgoing">
+        <div className="ld-onboarding__result">
+          {chosen && (
+            <StatusPill tone="outgoing">
+              {t("onboarding.cable.ready")}
+            </StatusPill>
+          )}
+          <p>
+            {mic
+              ? rich("onboarding.cable.found", { mic: <strong>{mic}</strong> })
+              : t("onboarding.cable.foundUnnamed")}
+          </p>
+        </div>
         {cables.length > 1 && (
-          <Select
-            label={t("onboarding.cable.chooseLabel")}
-            value={cable.id}
-            options={cables.map((device) => ({
-              value: device.id,
-              label: device.name,
-            }))}
-            onChange={(id) => void choose(id)}
-          />
-        )}
-        {chosen && (
-          <Notice tone="success">{t("onboarding.cable.chosen")}</Notice>
+          <div className="ld-onboarding__field">
+            <Select
+              label={t("onboarding.cable.chooseLabel")}
+              value={cable.id}
+              options={cables.map((device) => ({
+                value: device.id,
+                label: device.name,
+              }))}
+              onChange={(id) => void choose(id)}
+            />
+          </div>
         )}
         {errorNotice}
       </Card>
@@ -144,17 +137,20 @@ function CableStep() {
   }
 
   return (
-    <Card
-      direction="outgoing"
-      eyebrow={t("onboarding.cable.eyebrow")}
-      title={t("onboarding.cable.missingTitle")}
-      aside={
+    <Card direction="outgoing">
+      <div className="ld-onboarding__result">
         <StatusPill tone="sun">{t("onboarding.cable.missing")}</StatusPill>
-      }
-    >
-      <p>{t("onboarding.cable.missingText")}</p>
+      </div>
+      <ol className="ld-onboarding__list ld-onboarding__list--numbered">
+        <li>{t("onboarding.cable.install1")}</li>
+        <li>{t("onboarding.cable.install2")}</li>
+        <li>{t("onboarding.cable.install3")}</li>
+      </ol>
       <div className="ld-onboarding__buttons">
-        <LinkButton label={t("onboarding.cable.download")} onClick={download} />
+        <LinkButton
+          label={t("onboarding.cable.download")}
+          onClick={() => open(VB_CABLE_URL)}
+        />
         <Button
           variant="secondary"
           disabled={busy}
@@ -167,7 +163,9 @@ function CableStep() {
         </Button>
       </div>
       {errorNotice}
-      <Notice>{t("onboarding.cable.incomingOnly")}</Notice>
+      {openError}
+      <Perforation />
+      <p className="ld-onboarding__muted">{t("onboarding.cable.skip")}</p>
     </Card>
   );
 }

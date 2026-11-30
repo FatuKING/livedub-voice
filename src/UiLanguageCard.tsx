@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import Card from "./components/Card";
 import Notice from "./components/Notice";
 import Select from "./components/Select";
-import { useI18n } from "./i18n/context";
+import { useI18n, useT } from "./i18n/context";
 import { failureText, type Failure } from "./i18n/errors";
 import {
   LOCALES,
@@ -18,7 +18,7 @@ import "./UiLanguageCard.css";
  * App language selector. A change applies to the whole panel at once and is saved right away,
  * on top of the settings the core holds (unsaved edits in the settings form are not touched).
  */
-function UiLanguageCard() {
+export function UiLanguageSelect({ showHint = true }: { showHint?: boolean }) {
   const { t, preference, setPreference } = useI18n();
   const [error, setError] = useState<Failure | null>(null);
   // Saves run one after another so a quick second change never lands before the first.
@@ -50,15 +50,25 @@ function UiLanguageCard() {
   ];
 
   return (
-    <Card className="ld-ui-language" eyebrow={t("settings.uiLanguage.eyebrow")}>
+    <div className="ld-ui-language">
       <Select
         label={t("settings.uiLanguage.label")}
-        hint={t("settings.uiLanguage.hint")}
+        hint={showHint ? t("settings.uiLanguage.hint") : undefined}
         value={preference}
         options={options}
         onChange={change}
       />
       {error && <Notice tone="error">{failureText(error, t)}</Notice>}
+    </div>
+  );
+}
+
+/** The app language selector in its own card (Settings). */
+function UiLanguageCard() {
+  const t = useT();
+  return (
+    <Card eyebrow={t("settings.uiLanguage.eyebrow")}>
+      <UiLanguageSelect />
     </Card>
   );
 }
