@@ -30,6 +30,16 @@ export default defineConfig(() => ({
     },
   },
 
+  // Two pages: the panel and the captions overlay window (`src-tauri/src/overlay.rs`).
+  build: {
+    rollupOptions: {
+      input: {
+        main: "index.html",
+        captions: "captions.html",
+      },
+    },
+  },
+
   // Vitest (https://vitest.dev/config/)
   test: {
     environment: "jsdom",

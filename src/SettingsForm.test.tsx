@@ -12,7 +12,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 const invokeMock = vi.mocked(invoke);
 
 const defaults: Settings = {
-  version: 6,
+  version: 7,
   uiLanguage: "system",
   incoming: {
     enabled: false,
@@ -34,6 +34,14 @@ const defaults: Settings = {
   closeQuitsApp: false,
   trayNoticeShown: false,
   onboardingCompleted: true,
+  overlay: {
+    enabled: false,
+    directions: "incoming",
+    fontSize: 28,
+    backgroundOpacity: 70,
+    locked: true,
+    bounds: null,
+  },
 };
 
 const speakers: AudioDevice = {
@@ -212,7 +220,7 @@ describe("SettingsForm", () => {
     );
     expect(invokeMock).toHaveBeenCalledWith("save_settings", {
       settings: {
-        version: 6,
+        version: 7,
         // The form saves the language the panel is showing (English here).
         uiLanguage: "en",
         incoming: {
@@ -235,6 +243,7 @@ describe("SettingsForm", () => {
         closeQuitsApp: false,
         trayNoticeShown: false,
         onboardingCompleted: true,
+        overlay: defaults.overlay,
       },
     });
   });

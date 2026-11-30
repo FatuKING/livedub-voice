@@ -1,5 +1,6 @@
 import { RotateCcw } from "lucide-react";
 import ApiKeyCard from "../ApiKeyCard";
+import CaptionsOverlayCard from "../CaptionsOverlayCard";
 import Button from "../components/Button";
 import Card from "../components/Card";
 import PageHeader from "../components/PageHeader";
@@ -24,6 +25,7 @@ function SettingsScreen({ onRunSetup }: SettingsScreenProps) {
       <UiLanguageCard />
       <ApiKeyCard />
       <SettingsForm />
+      <CaptionsOverlayCard />
       {onRunSetup && (
         <Card
           eyebrow={t("settings.setup.eyebrow")}

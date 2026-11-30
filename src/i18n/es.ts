@@ -104,6 +104,13 @@ export const es: Messages = {
     openSettings: "Abrir configuración",
     howToUse: "Cómo usar",
     hideGuide: "Ocultar guía",
+    overlay: {
+      title: "Subtítulos flotantes",
+      hint: "Muestra los subtítulos en vivo sobre la llamada o el juego, sin necesidad de esta ventana.",
+      hintShortcut:
+        "Muestra los subtítulos en vivo sobre la llamada o el juego, sin necesidad de esta ventana. Atajo: {shortcut}.",
+      settings: "Ajustes de los subtítulos",
+    },
     voice: {
       label: "Voz",
       speaking: "Hablando",
@@ -224,6 +231,7 @@ export const es: Messages = {
         toggleOutgoing: "Encender o apagar la saliente",
         toggleBoth: "Encender o apagar ambas",
         pushToTalk: "Tecla para hablar",
+        toggleOverlay: "Mostrar u ocultar los subtítulos flotantes",
       },
       none: "Ninguno",
       recording: "Presionar las teclas… (Esc para cancelar)",
@@ -258,6 +266,31 @@ export const es: Messages = {
       quitHint:
         "Detiene ambas traducciones, devuelve el volumen a las apps y cierra la app.",
       quitError: "No se pudo salir: {error}",
+    },
+    overlay: {
+      eyebrow: "En pantalla",
+      title: "Subtítulos flotantes",
+      intro:
+        "Una ventana pequeña que queda por encima de todo y muestra los subtítulos en vivo, para leerlos durante una llamada o un juego. Los cambios de aquí se aplican al instante.",
+      enabled: "Mostrar los subtítulos flotantes",
+      fullscreenHint:
+        "Se ven sobre juegos en ventana y en pantalla completa sin bordes. No se ven sobre un juego en pantalla completa exclusiva: para eso, poner el juego en modo sin bordes (o pantalla completa en ventana).",
+      directions: {
+        label: "Subtítulos que se muestran",
+        incoming: "Lo que dicen los demás",
+        outgoing: "Tu voz",
+        both: "Ambos",
+      },
+      fontSize: "Tamaño del texto",
+      px: "{value} px",
+      opacity: "Fondo",
+      unlock: "Desbloquear para mover y cambiar el tamaño",
+      lock: "Fijar en su lugar",
+      lockedHint:
+        "Fijados: los clics pasan a través de los subtítulos a la app de abajo.",
+      unlockedHint:
+        "Desbloqueados: se mueven arrastrándolos y cambian de tamaño arrastrando la esquina. Fijarlos cuando estén en su lugar.",
+      resetPosition: "Volver a la posición inicial",
     },
     setup: {
       eyebrow: "Configuración inicial",
@@ -563,6 +596,7 @@ export const es: Messages = {
     quit: "Salir de LiveDub Voice",
     incoming: "Entrante (los demás → tu idioma)",
     outgoing: "Saliente (tu voz → los demás)",
+    overlay: "Subtítulos flotantes",
     states: {
       idle: "Apagada",
       connecting: "Conectando…",
@@ -571,6 +605,23 @@ export const es: Messages = {
       stopping: "Terminando…",
       error: "Error",
     },
+  },
+
+  overlay: {
+    moveHint: "Arrastrar para mover",
+    lock: "Fijar",
+    resize: "Arrastrar para cambiar el tamaño",
+    who: {
+      incoming: "Los demás",
+      outgoing: "Tu voz",
+    },
+    sample: {
+      incoming: "Aquí aparece, traducido, lo que dicen los demás.",
+      outgoing: "Aquí aparece tu voz, traducida.",
+    },
+    loadError:
+      "No se pudo leer la configuración de los subtítulos flotantes: {error}",
+    saveError: "No se pudieron cambiar los subtítulos flotantes: {error}",
   },
 
   closeToTray: {

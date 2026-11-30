@@ -16,12 +16,13 @@
 //!
 //! # Actions
 //!
-//! [`HotkeyAction`] is the list of actions (adding one, such as a captions overlay, is a variant,
-//! its default and its [`Command`]). Toggles go through the same path as the panel's commands and
+//! [`HotkeyAction`] is the list of actions (adding one is a variant, its default and its
+//! [`Command`]; a migration gives existing files its default, see `settings::migrate`). Toggles go through the same path as the panel's commands and
 //! the tray ([`crate::commands::start_translation`], [`PipelineManager::stop`]), so the tray menu
 //! and the panel follow through the usual status events. Push-to-talk sets the [`TalkKey`] the
 //! outgoing pipeline's voice gate reads (see [`crate::pipeline::voice`]); while outgoing is not
-//! running the key does nothing (the panel shows a hint).
+//! running the key does nothing (the panel shows a hint). The overlay toggle shows or hides the
+//! captions overlay ([`crate::overlay`]).
 //!
 //! # Defaults
 //!
@@ -30,7 +31,8 @@
 //! `Ctrl+Shift` ones. On some keyboard layouts `Ctrl+Alt` is `AltGr`, which types characters
 //! (Polish `AltGr+O` = ó, Hungarian `AltGr+B` = {): a combination that types a character on the
 //! user's layout is never registered ([`layout::types_character`]) and the panel says why.
-//! Push-to-talk defaults to `F8`: one key is easy to hold while playing, and it is only taken
+//! The captions overlay defaults to `Ctrl+Alt+T` (`C` types a letter with `AltGr` on Polish,
+//! Czech and Hungarian layouts). Push-to-talk defaults to `F8`: one key is easy to hold while playing, and it is only taken
 //! while the outgoing mode is push-to-talk.
 //!
 //! # Feedback
@@ -68,6 +70,8 @@ pub enum HotkeyAction {
     ToggleBoth,
     /// Hold to send the microphone (outgoing in push-to-talk mode).
     PushToTalk,
+    /// Show or hide the captions overlay.
+    ToggleOverlay,
 }
 
 /// What an action does when its shortcut fires.
@@ -77,15 +81,18 @@ pub enum Command {
     Toggle(&'static [Direction]),
     /// Follow the key: held = talking.
     PushToTalk,
+    /// Show the captions overlay, or hide it, on press.
+    ToggleOverlay,
 }
 
 impl HotkeyAction {
     /// Every action, in the order the panel lists them.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::ToggleIncoming,
         Self::ToggleOutgoing,
         Self::ToggleBoth,
         Self::PushToTalk,
+        Self::ToggleOverlay,
     ];
 
     /// The shortcut a new install (or an action missing from the settings) gets.
@@ -95,6 +102,7 @@ impl HotkeyAction {
             Self::ToggleOutgoing => Some("Ctrl+Alt+KeyO"),
             Self::ToggleBoth => Some("Ctrl+Alt+KeyB"),
             Self::PushToTalk => Some("F8"),
+            Self::ToggleOverlay => Some("Ctrl+Alt+KeyT"),
         }
     }
 
@@ -105,6 +113,7 @@ impl HotkeyAction {
             Self::ToggleOutgoing => Command::Toggle(&[Direction::Outgoing]),
             Self::ToggleBoth => Command::Toggle(&[Direction::Incoming, Direction::Outgoing]),
             Self::PushToTalk => Command::PushToTalk,
+            Self::ToggleOverlay => Command::ToggleOverlay,
         }
     }
 
@@ -115,6 +124,7 @@ impl HotkeyAction {
             Self::ToggleOutgoing => "toggleOutgoing",
             Self::ToggleBoth => "toggleBoth",
             Self::PushToTalk => "pushToTalk",
+            Self::ToggleOverlay => "toggleOverlay",
         }
     }
 }
@@ -450,7 +460,13 @@ pub fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
             let app = app.clone();
             tauri::async_runtime::spawn(async move { toggle(&app, directions).await });
         }
-        (Command::Toggle(_), ShortcutState::Released) => {}
+        (Command::ToggleOverlay, ShortcutState::Pressed) => {
+            tracing::info!(action = action.name(), "shortcut pressed");
+            let app = app.clone();
+            // Creating a window must not run on the main thread's handler (it would deadlock).
+            tauri::async_runtime::spawn(async move { crate::overlay::toggle(&app) });
+        }
+        (Command::Toggle(_) | Command::ToggleOverlay, ShortcutState::Released) => {}
     }
 }
 
@@ -522,7 +538,13 @@ mod tests {
             .collect();
         assert_eq!(
             defaults,
-            ["Ctrl+Alt+KeyI", "Ctrl+Alt+KeyO", "Ctrl+Alt+KeyB", "F8"]
+            [
+                "Ctrl+Alt+KeyI",
+                "Ctrl+Alt+KeyO",
+                "Ctrl+Alt+KeyB",
+                "F8",
+                "Ctrl+Alt+KeyT"
+            ]
         );
     }
 
@@ -591,7 +613,8 @@ mod tests {
             [
                 HotkeyAction::ToggleIncoming,
                 HotkeyAction::ToggleOutgoing,
-                HotkeyAction::ToggleBoth
+                HotkeyAction::ToggleBoth,
+                HotkeyAction::ToggleOverlay
             ]
         );
         settings.outgoing.talk_mode = TalkMode::PushToTalk;
@@ -604,7 +627,8 @@ mod tests {
             [
                 HotkeyAction::ToggleIncoming,
                 HotkeyAction::ToggleOutgoing,
-                HotkeyAction::PushToTalk
+                HotkeyAction::PushToTalk,
+                HotkeyAction::ToggleOverlay
             ]
         );
     }
@@ -616,6 +640,10 @@ mod tests {
             Command::Toggle(&[Direction::Incoming, Direction::Outgoing])
         );
         assert_eq!(HotkeyAction::PushToTalk.command(), Command::PushToTalk);
+        assert_eq!(
+            HotkeyAction::ToggleOverlay.command(),
+            Command::ToggleOverlay
+        );
         assert_eq!(
             serde_json::to_value(HotkeyAction::ToggleIncoming).unwrap(),
             serde_json::json!("toggleIncoming")

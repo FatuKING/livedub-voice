@@ -53,6 +53,7 @@ const TOGGLE_ACTIONS: readonly HotkeyAction[] = [
   "toggleIncoming",
   "toggleOutgoing",
   "toggleBoth",
+  "toggleOverlay",
 ];
 
 /** Color of each toggle's recorder. */

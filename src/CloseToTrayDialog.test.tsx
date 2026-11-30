@@ -113,6 +113,7 @@ describe("useTrayLabels", () => {
           quit: "Salir de LiveDub Voice",
           incoming: "Entrante (los demás → tu idioma)",
           outgoing: "Saliente (tu voz → los demás)",
+          overlay: "Subtítulos flotantes",
           states: {
             idle: "Apagada",
             connecting: "Conectando…",

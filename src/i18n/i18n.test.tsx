@@ -155,7 +155,7 @@ describe("translateError", () => {
 
 describe("I18nProvider", () => {
   const settings: Settings = {
-    version: 6,
+    version: 7,
     uiLanguage: "system",
     incoming: {
       enabled: false,
@@ -177,6 +177,14 @@ describe("I18nProvider", () => {
     closeQuitsApp: false,
     trayNoticeShown: false,
     onboardingCompleted: true,
+    overlay: {
+      enabled: false,
+      directions: "incoming",
+      fontSize: 28,
+      backgroundOpacity: 70,
+      locked: true,
+      bounds: null,
+    },
   };
 
   beforeEach(() => {

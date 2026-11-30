@@ -2,7 +2,7 @@
 //!
 //! The settings (panel language, language direction, devices, source app, ducking volume,
 //! spending cap, voice detection, push-to-talk, keyboard shortcuts, closing to the tray,
-//! first-run setup) are stored as a JSON file (`settings.json`) in Tauri's app config dir
+//! first-run setup, captions overlay) are stored as a JSON file (`settings.json`) in Tauri's app config dir
 //! (`%APPDATA%\io.github.fatuking.livedubvoice`). The OpenAI API key is never part of this file:
 //! it lives only in Windows Credential Manager.
 //!
@@ -26,8 +26,9 @@ use crate::persist::{with_suffix, write_atomic};
 ///
 /// History: 1 = initial format; 2 = adds `uiLanguage`; 3 = adds `spendingCap`; 4 = adds
 /// `voiceActivity`, `closeQuitsApp` and `trayNoticeShown`; 5 = adds `onboardingCompleted`;
-/// 6 = adds `hotkeys` and `outgoing.talkMode`.
-pub const SETTINGS_VERSION: u32 = 6;
+/// 6 = adds `hotkeys` and `outgoing.talkMode`; 7 = adds `overlay` and the `toggleOverlay`
+/// shortcut.
+pub const SETTINGS_VERSION: u32 = 7;
 
 /// Name of the settings file inside the app config dir.
 pub const SETTINGS_FILE_NAME: &str = "settings.json";
@@ -43,6 +44,15 @@ pub const MAX_AUTO_OFF_MINUTES: u32 = 240;
 
 /// Default auto-off time, in minutes.
 pub const DEFAULT_AUTO_OFF_MINUTES: u32 = 5;
+
+/// Smallest and largest caption text size of the overlay, in CSS pixels.
+pub const OVERLAY_FONT_SIZE_RANGE: std::ops::RangeInclusive<u32> = 16..=64;
+
+/// Default caption text size of the overlay, in CSS pixels.
+pub const DEFAULT_OVERLAY_FONT_SIZE: u32 = 28;
+
+/// Default opacity of the overlay's dark plate behind the text, in percent.
+pub const DEFAULT_OVERLAY_OPACITY: u8 = 70;
 
 /// A target language of the translator (`session.audio.output.language`).
 ///
@@ -277,6 +287,65 @@ impl HotkeySettings {
     }
 }
 
+/// Which translations the captions overlay shows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OverlayDirections {
+    /// What others say, translated (what the user hears).
+    #[default]
+    Incoming,
+    /// What the user says, translated (what others hear).
+    Outgoing,
+    Both,
+}
+
+/// Where the overlay window was last, in physical pixels of the virtual screen (see
+/// [`crate::overlay`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverlayBounds {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    /// Name of the monitor it was on (Windows' device name, such as `\\.\DISPLAY2`); `None`
+    /// when unknown.
+    pub monitor: Option<String>,
+}
+
+/// The floating captions overlay: an always-on-top, click-through window that shows the live
+/// captions over a call or a game (see [`crate::overlay`]). Owned by the core: it changes through
+/// `set_overlay` and window moves, never through a panel save.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct OverlaySettings {
+    /// The overlay window is shown. Off by default.
+    pub enabled: bool,
+    pub directions: OverlayDirections,
+    /// Caption text size, in CSS pixels ([`OVERLAY_FONT_SIZE_RANGE`]).
+    pub font_size: u32,
+    /// Opacity of the dark plate behind the text, 0–100 %.
+    pub background_opacity: u8,
+    /// Locked = clicks go through it to the app below; unlocked = it can be moved and resized.
+    pub locked: bool,
+    /// Its last position and size; `None` = the default place (bottom center of the main
+    /// monitor).
+    pub bounds: Option<OverlayBounds>,
+}
+
+impl Default for OverlaySettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            directions: OverlayDirections::Incoming,
+            font_size: DEFAULT_OVERLAY_FONT_SIZE,
+            background_opacity: DEFAULT_OVERLAY_OPACITY,
+            locked: true,
+            bounds: None,
+        }
+    }
+}
+
 /// All user settings, as stored in `settings.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -290,6 +359,7 @@ pub struct Settings {
     pub spending_cap: SpendingCapSettings,
     pub voice_activity: VoiceActivitySettings,
     pub hotkeys: HotkeySettings,
+    pub overlay: OverlaySettings,
     /// Closing the window quits the app (stopping the translations). Off by default: the
     /// window hides to the tray and the translations keep running.
     pub close_quits_app: bool,
@@ -311,6 +381,7 @@ impl Default for Settings {
             spending_cap: SpendingCapSettings::default(),
             voice_activity: VoiceActivitySettings::default(),
             hotkeys: HotkeySettings::default(),
+            overlay: OverlaySettings::default(),
             close_quits_app: false,
             tray_notice_shown: false,
             onboarding_completed: false,
@@ -355,6 +426,26 @@ impl Settings {
             && self.hotkeys.binding(HotkeyAction::PushToTalk).is_none()
         {
             return Err(invalid("push-to-talk needs a shortcut".into()));
+        }
+        let overlay = &self.overlay;
+        if !OVERLAY_FONT_SIZE_RANGE.contains(&overlay.font_size) {
+            return Err(invalid(format!(
+                "overlay font size must be between {} and {} px, got {}",
+                OVERLAY_FONT_SIZE_RANGE.start(),
+                OVERLAY_FONT_SIZE_RANGE.end(),
+                overlay.font_size
+            )));
+        }
+        if overlay.background_opacity > 100 {
+            return Err(invalid(format!(
+                "overlay background opacity must be between 0 and 100, got {}",
+                overlay.background_opacity
+            )));
+        }
+        if let Some(bounds) = &overlay.bounds
+            && (bounds.width == 0 || bounds.height == 0)
+        {
+            return Err(invalid("overlay size must not be empty".into()));
         }
         Ok(())
     }
@@ -452,9 +543,59 @@ pub fn migrate(value: &mut serde_json::Value) -> Result<(), String> {
         }
         version = 6;
     }
+    if version == 6 {
+        // 6 → 7: the captions overlay, off; its shortcut gets its default unless another action
+        // already uses that combination (then none, rather than a conflict that would discard
+        // the whole file).
+        object
+            .entry("overlay")
+            .or_insert_with(|| serde_json::json!(OverlaySettings::default()));
+        add_new_default_binding(object, HotkeyAction::ToggleOverlay);
+        version = 7;
+    }
 
     object.insert("version".into(), version.into());
     Ok(())
+}
+
+/// Gives `action` (new in this version) its default shortcut in a migrated file, or none when
+/// another action already has that combination. A file without `hotkeys` gets every default.
+fn add_new_default_binding(
+    object: &mut serde_json::Map<String, serde_json::Value>,
+    action: HotkeyAction,
+) {
+    let Some(bindings) = object
+        .get_mut("hotkeys")
+        .and_then(|hotkeys| hotkeys.get_mut("bindings"))
+        .and_then(|bindings| bindings.as_object_mut())
+    else {
+        return;
+    };
+    let Some(default) = action.default_binding() else {
+        return;
+    };
+    let wanted = hotkeys::Hotkey::parse(default).ok();
+    // An action missing from the map uses its default.
+    let taken = HotkeyAction::ALL
+        .into_iter()
+        .filter(|other| *other != action)
+        .filter_map(|other| match bindings.get(other.name()) {
+            Some(value) => value.as_str().map(str::to_owned),
+            None => other.default_binding().map(str::to_owned),
+        })
+        .any(|text| hotkeys::Hotkey::parse(&text).ok() == wanted);
+    bindings.entry(action.name()).or_insert_with(|| {
+        if taken {
+            tracing::info!(
+                action = action.name(),
+                shortcut = default,
+                "default shortcut already used, leaving it unset"
+            );
+            serde_json::Value::Null
+        } else {
+            default.into()
+        }
+    });
 }
 
 /// Resets a target language this build does not know (e.g. one written by a newer version) to
@@ -625,15 +766,17 @@ impl SettingsStore {
     }
 
     /// Saves settings coming from the panel: like [`save`](Self::save), but fields the core
-    /// owns (`trayNoticeShown`, `onboardingCompleted`) keep their current value (the panel may
-    /// hold a copy older than them).
+    /// owns (`trayNoticeShown`, `onboardingCompleted`, `overlay`) keep their current value (the
+    /// panel may hold a copy older than them).
     pub fn save_from_panel(&self, settings: Settings) -> AppResult<Settings> {
         self.update(|current| {
             let tray_notice_shown = current.tray_notice_shown;
             let onboarding_completed = current.onboarding_completed;
+            let overlay = std::mem::take(&mut current.overlay);
             *current = settings;
             current.tray_notice_shown = tray_notice_shown;
             current.onboarding_completed = onboarding_completed;
+            current.overlay = overlay;
         })
     }
 
@@ -676,7 +819,7 @@ mod tests {
         assert_eq!(
             serde_json::to_value(Settings::default()).unwrap(),
             json!({
-                "version": 6,
+                "version": 7,
                 "uiLanguage": "system",
                 "incoming": {
                     "enabled": false,
@@ -699,9 +842,18 @@ mod tests {
                         "toggleIncoming": "Ctrl+Alt+KeyI",
                         "toggleOutgoing": "Ctrl+Alt+KeyO",
                         "toggleBoth": "Ctrl+Alt+KeyB",
-                        "pushToTalk": "F8"
+                        "pushToTalk": "F8",
+                        "toggleOverlay": "Ctrl+Alt+KeyT"
                     },
                     "soundCues": true
+                },
+                "overlay": {
+                    "enabled": false,
+                    "directions": "incoming",
+                    "fontSize": 28,
+                    "backgroundOpacity": 70,
+                    "locked": true,
+                    "bounds": null
                 },
                 "closeQuitsApp": false,
                 "trayNoticeShown": false,
@@ -830,7 +982,7 @@ mod tests {
         assert_eq!(
             value,
             json!({
-                "version": 6,
+                "version": 7,
                 "uiLanguage": "es",
                 "spendingCap": { "dailyUsd": null, "monthlyUsd": null },
                 "voiceActivity": { "pauseWhenSilent": true, "autoOffMinutes": 5 },
@@ -842,9 +994,18 @@ mod tests {
                         "toggleIncoming": "Ctrl+Alt+KeyI",
                         "toggleOutgoing": "Ctrl+Alt+KeyO",
                         "toggleBoth": "Ctrl+Alt+KeyB",
-                        "pushToTalk": "F8"
+                        "pushToTalk": "F8",
+                        "toggleOverlay": "Ctrl+Alt+KeyT"
                     },
                     "soundCues": true
+                },
+                "overlay": {
+                    "enabled": false,
+                    "directions": "incoming",
+                    "fontSize": 28,
+                    "backgroundOpacity": 70,
+                    "locked": true,
+                    "bounds": null
                 }
             })
         );
@@ -925,7 +1086,8 @@ mod tests {
         // Everything is kept; only the version, the (off) spending cap, the voice and tray
         // settings and the onboarding flag are new.
         let mut expected = file;
-        expected["version"] = json!(6);
+        expected["version"] = json!(7);
+        expected["overlay"] = serde_json::to_value(OverlaySettings::default()).unwrap();
         expected["outgoing"]["talkMode"] = json!("voiceDetection");
         expected["hotkeys"] = serde_json::to_value(HotkeySettings::default()).unwrap();
         expected["spendingCap"] = json!({ "dailyUsd": null, "monthlyUsd": null });
@@ -993,7 +1155,7 @@ mod tests {
 
         migrate(&mut value).unwrap();
 
-        assert_eq!(value["version"], json!(6));
+        assert_eq!(value["version"], json!(7));
         assert_eq!(
             value["voiceActivity"],
             json!({ "pauseWhenSilent": false, "autoOffMinutes": null })
@@ -1089,7 +1251,8 @@ mod tests {
         // Everything is kept; only the version, the (not yet completed) onboarding and the
         // shortcuts (defaults, voice detection) change.
         let mut expected = file;
-        expected["version"] = json!(6);
+        expected["version"] = json!(7);
+        expected["overlay"] = serde_json::to_value(OverlaySettings::default()).unwrap();
         expected["onboardingCompleted"] = json!(false);
         expected["outgoing"]["talkMode"] = json!("voiceDetection");
         expected["hotkeys"] = serde_json::to_value(HotkeySettings::default()).unwrap();
@@ -1113,7 +1276,7 @@ mod tests {
 
         migrate(&mut value).unwrap();
 
-        assert_eq!(value["version"], json!(6));
+        assert_eq!(value["version"], json!(7));
         assert_eq!(value["onboardingCompleted"], json!(true));
     }
 
@@ -1200,10 +1363,13 @@ mod tests {
 
         migrate(&mut value).unwrap();
 
-        assert_eq!(value["version"], json!(6));
+        assert_eq!(value["version"], json!(7));
         assert_eq!(
             value["hotkeys"],
-            json!({ "bindings": { "toggleBoth": null }, "soundCues": false })
+            json!({
+                "bindings": { "toggleBoth": null, "toggleOverlay": "Ctrl+Alt+KeyT" },
+                "soundCues": false
+            })
         );
         assert_eq!(value["outgoing"]["talkMode"], json!("pushToTalk"));
     }
@@ -1491,5 +1657,154 @@ mod tests {
 
         assert_eq!(store.get().unwrap(), valid);
         assert_eq!(SettingsStore::load(path).get().unwrap(), valid);
+    }
+
+    fn version_6_file() -> serde_json::Value {
+        let mut file = version_5_file();
+        file["version"] = json!(6);
+        file["outgoing"]["talkMode"] = json!("voiceDetection");
+        file["incoming"] = serde_json::to_value(IncomingSettings::default()).unwrap();
+        file["spendingCap"] = json!({ "dailyUsd": null, "monthlyUsd": 4.0 });
+        file["hotkeys"] = json!({
+            "bindings": {
+                "toggleIncoming": "Ctrl+Alt+KeyI",
+                "toggleOutgoing": null,
+                "toggleBoth": "Ctrl+Alt+KeyB",
+                "pushToTalk": "F8"
+            },
+            "soundCues": false
+        });
+        file
+    }
+
+    #[test]
+    fn version_6_file_migrates_with_the_overlay_off_and_its_shortcut() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(SETTINGS_FILE_NAME);
+        let file = version_6_file();
+        fs::write(&path, file.to_string()).unwrap();
+
+        let settings = load(&path);
+
+        // Everything is kept; only the version, the (off) overlay and its shortcut are new.
+        let mut expected = file;
+        expected["version"] = json!(7);
+        expected["overlay"] = json!({
+            "enabled": false,
+            "directions": "incoming",
+            "fontSize": 28,
+            "backgroundOpacity": 70,
+            "locked": true,
+            "bounds": null
+        });
+        expected["hotkeys"]["bindings"]["toggleOverlay"] = json!("Ctrl+Alt+KeyT");
+        assert_eq!(serde_json::to_value(&settings).unwrap(), expected);
+        assert!(!backup_path(&path).exists());
+    }
+
+    #[test]
+    fn migration_leaves_the_overlay_shortcut_unset_when_its_default_is_taken() {
+        let mut value = version_6_file();
+        // The user had put Ctrl+Alt+T on "both" (written another way: modifiers in any order).
+        value["hotkeys"]["bindings"]["toggleBoth"] = json!("Alt+Ctrl+KeyT");
+
+        migrate(&mut value).unwrap();
+
+        assert_eq!(value["hotkeys"]["bindings"]["toggleOverlay"], json!(null));
+        let settings: Settings = serde_json::from_value(value).unwrap();
+        assert!(settings.validate().is_ok());
+        assert_eq!(settings.hotkeys.binding(HotkeyAction::ToggleOverlay), None);
+    }
+
+    #[test]
+    fn migrate_keeps_an_overlay_already_present() {
+        let mut value = version_6_file();
+        value["overlay"] = json!({ "enabled": true, "fontSize": 40 });
+        value["hotkeys"]["bindings"]["toggleOverlay"] = json!(null);
+
+        migrate(&mut value).unwrap();
+
+        assert_eq!(value["overlay"], json!({ "enabled": true, "fontSize": 40 }));
+        assert_eq!(value["hotkeys"]["bindings"]["toggleOverlay"], json!(null));
+        let settings: Settings = serde_json::from_value(value).unwrap();
+        assert!(settings.overlay.enabled);
+        assert_eq!(settings.overlay.font_size, 40);
+        assert!(settings.overlay.locked, "missing fields get their defaults");
+    }
+
+    #[test]
+    fn overlay_settings_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(SETTINGS_FILE_NAME);
+        let settings = Settings {
+            overlay: OverlaySettings {
+                enabled: true,
+                directions: OverlayDirections::Both,
+                font_size: 36,
+                background_opacity: 0,
+                locked: false,
+                bounds: Some(OverlayBounds {
+                    x: -1280,
+                    y: 900,
+                    width: 1100,
+                    height: 240,
+                    monitor: Some(r"\\.\DISPLAY2".into()),
+                }),
+            },
+            ..Settings::default()
+        };
+
+        save(&path, &settings).unwrap();
+
+        assert_eq!(load(&path), settings);
+    }
+
+    #[test]
+    fn validate_rejects_overlay_values_out_of_range() {
+        let mut settings = Settings::default();
+        for size in [15, 65] {
+            settings.overlay.font_size = size;
+            assert!(settings.validate().is_err(), "font size {size}");
+        }
+        settings.overlay.font_size = 64;
+        assert!(settings.validate().is_ok());
+
+        settings.overlay.background_opacity = 101;
+        assert!(settings.validate().is_err());
+        settings.overlay.background_opacity = 100;
+        assert!(settings.validate().is_ok());
+
+        settings.overlay.bounds = Some(OverlayBounds {
+            x: 0,
+            y: 0,
+            width: 0,
+            height: 100,
+            monitor: None,
+        });
+        assert!(settings.validate().is_err());
+    }
+
+    #[test]
+    fn a_panel_save_keeps_the_overlay() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = SettingsStore::load(dir.path().join(SETTINGS_FILE_NAME));
+        let panel_copy = store.get().unwrap();
+        store
+            .update(|settings| {
+                settings.overlay.enabled = true;
+                settings.overlay.font_size = 40;
+            })
+            .unwrap();
+
+        let saved = store
+            .save_from_panel(Settings {
+                close_quits_app: true,
+                ..panel_copy
+            })
+            .unwrap();
+
+        assert!(saved.overlay.enabled);
+        assert_eq!(saved.overlay.font_size, 40);
+        assert!(saved.close_quits_app);
     }
 }

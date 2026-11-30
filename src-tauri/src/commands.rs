@@ -15,12 +15,13 @@ use crate::credentials::validation::{KeyValidation, KeyValidator};
 use crate::credentials::{ApiKeyStatus, Credentials};
 use crate::error::{AppError, AppResult};
 use crate::hotkeys::{self, Apply, HotkeyStatus, Hotkeys, PluginRegistrar};
+use crate::overlay::{self, OverlayPatch};
 use crate::pipeline::voice::VoiceActivity;
 use crate::pipeline::{
     Direction, EventSink, PipelineEvent, PipelineManager, PipelineStatus, StartPlan, WasapiIo,
     incoming, outgoing,
 };
-use crate::settings::{Settings, SettingsStore};
+use crate::settings::{OverlaySettings, Settings, SettingsStore};
 use crate::translator::{FakeTranslator, OpenAiTranslator, Translator};
 use crate::tray::{self, TrayLabels};
 use crate::usage::{UsageMeter, UsageNotice, UsageNotify, UsageSnapshot, metered_sink};
@@ -69,8 +70,13 @@ pub fn get_settings(store: State<'_, SettingsStore>) -> AppResult<Settings> {
     store.get()
 }
 
-/// Validates and saves the settings, returning what was saved. `trayNoticeShown` and
-/// `onboardingCompleted` keep the core's value (see [`SettingsStore::save_from_panel`]).
+/// Event with the settings (`Settings`) after the panel saved them (the captions overlay follows
+/// the app language with it).
+pub const SETTINGS_SAVED_EVENT: &str = "settings-saved";
+
+/// Validates and saves the settings, returning what was saved. `trayNoticeShown`,
+/// `onboardingCompleted` and `overlay` keep the core's value (see
+/// [`SettingsStore::save_from_panel`]); then [`SETTINGS_SAVED_EVENT`] is sent.
 ///
 /// A running incoming translation applies the new original-audio volume at once, the spending
 /// cap applies at once (a `usage-updated` event follows), and the keyboard shortcuts are
@@ -105,6 +111,9 @@ pub fn save_settings(
     pipelines.set_original_volume(saved.incoming.original_volume);
     meter.set_cap(saved.spending_cap);
     emit_usage(&app, &meter);
+    if let Err(error) = app.emit(SETTINGS_SAVED_EVENT, &saved) {
+        tracing::warn!(%error, "could not emit the saved settings");
+    }
     Ok(saved)
 }
 
@@ -554,6 +563,21 @@ pub fn check_hotkey(shortcut: String) -> AppResult<()> {
         return Err(AppError::HotkeyTypesCharacter(hotkey.to_string()));
     }
     Ok(())
+}
+
+/// Changes the captions overlay settings (missing fields stay as they are), applies them at once
+/// (shows, hides or locks the overlay) and returns them; [`overlay::OVERLAY_SETTINGS_EVENT`]
+/// tells every window.
+#[tauri::command]
+pub async fn set_overlay(app: AppHandle, patch: OverlayPatch) -> AppResult<OverlaySettings> {
+    // Async on purpose: creating the overlay window from a sync command would deadlock.
+    overlay::set(&app, &patch)
+}
+
+/// Puts the captions overlay back at its default place (bottom center of the main monitor).
+#[tauri::command]
+pub async fn reset_overlay_position(app: AppHandle) -> AppResult<OverlaySettings> {
+    overlay::reset_position(&app)
 }
 
 /// Quits LiveDub Voice: both translations stop (gracefully, see [`shut_down_pipelines`]) and

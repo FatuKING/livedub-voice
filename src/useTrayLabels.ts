@@ -14,6 +14,7 @@ export function useTrayLabels(): void {
       quit: t("tray.quit"),
       incoming: t("tray.incoming"),
       outgoing: t("tray.outgoing"),
+      overlay: t("tray.overlay"),
       states: {
         idle: t("tray.states.idle"),
         connecting: t("tray.states.connecting"),

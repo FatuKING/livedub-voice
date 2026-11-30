@@ -6,6 +6,7 @@ pub mod credentials;
 pub mod error;
 pub mod hotkeys;
 pub mod logging;
+pub mod overlay;
 pub mod persist;
 pub mod pipeline;
 pub mod settings;
@@ -93,6 +94,12 @@ pub fn run() {
             app.manage(hotkeys::Hotkeys::default());
             hotkeys::register_at_startup(app.handle(), &loaded);
 
+            // The captions overlay, if it was on.
+            app.manage(overlay::Overlay::default());
+            if let Err(error) = overlay::sync(app.handle(), &loaded.overlay) {
+                tracing::warn!(%error, "could not show the captions overlay");
+            }
+
             // Ctrl+C in the console (`tauri dev`) closes the app like its window does, so the
             // translations shut down cleanly instead of the process being killed.
             let handle = app.handle().clone();
@@ -105,7 +112,9 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event
+            if window.label() == overlay::CAPTIONS_WINDOW {
+                overlay::on_window_event(window, event);
+            } else if let tauri::WindowEvent::CloseRequested { api, .. } = event
                 && window.label() == tray::MAIN_WINDOW
             {
                 on_close_requested(window, api);
@@ -137,6 +146,8 @@ pub fn run() {
             commands::get_hotkey_status,
             commands::set_hotkeys_suspended,
             commands::check_hotkey,
+            commands::set_overlay,
+            commands::reset_overlay_position,
             commands::quit_app
         ])
         .build(tauri::generate_context!());
@@ -177,7 +188,12 @@ fn on_close_requested(window: &tauri::Window, api: &tauri::CloseRequestApi) {
     };
     let has_tray = app.state::<tray::Tray>().exists();
     match tray::close_action(&settings, has_tray) {
-        tray::CloseAction::Quit => tracing::info!("window closed: quitting"),
+        tray::CloseAction::Quit => {
+            tracing::info!("window closed: quitting");
+            // Explicitly: the captions overlay may still be open, which would keep the app
+            // running without its window.
+            app.exit(0);
+        }
         tray::CloseAction::HideToTray => {
             api.prevent_close();
             tracing::info!("window closed: hidden to the tray");

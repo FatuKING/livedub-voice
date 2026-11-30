@@ -1,4 +1,4 @@
-import { CircleHelp, X } from "lucide-react";
+import { CircleHelp, Subtitles, X } from "lucide-react";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import CapNotice from "../CapNotice";
 import Button from "../components/Button";
@@ -7,6 +7,7 @@ import LanguageRoute from "../components/LanguageRoute";
 import Notice from "../components/Notice";
 import PageHeader from "../components/PageHeader";
 import Perforation from "../components/Perforation";
+import Toggle from "../components/Toggle";
 import { useI18n } from "../i18n/context";
 import { failureText, type Failure } from "../i18n/errors";
 import {
@@ -22,6 +23,8 @@ import { bindingOf, formatShortcut } from "../lib/hotkeys";
 import { languageName, type Direction } from "../lib/languages";
 import QuickGuide from "../QuickGuide";
 import TranslationControls from "../TranslationControls";
+import { useOverlay } from "../useOverlay";
+import "../CaptionsOverlayCard.css";
 import { useUsage } from "../useUsage";
 import "./screens.css";
 
@@ -117,6 +120,48 @@ export interface HomeScreenProps {
   onOpenSettings: () => void;
   /** Opens the Usage screen (spending cap). */
   onOpenUsage?: () => void;
+}
+
+/** The captions overlay switch, with its shortcut and a link to its settings. */
+function OverlayToggle({
+  settings,
+  onOpenSettings,
+}: {
+  settings: Settings | null;
+  onOpenSettings: () => void;
+}) {
+  const t = useI18n().t;
+  const { overlay, update, error } = useOverlay();
+  const shortcut = settings
+    ? bindingOf(settings.hotkeys, "toggleOverlay")
+    : null;
+  return (
+    <Card aria-label={t("home.overlay.title")}>
+      <div className="ld-overlay-home">
+        <Toggle
+          label={t("home.overlay.title")}
+          hint={
+            shortcut
+              ? t("home.overlay.hintShortcut", {
+                  shortcut: formatShortcut(shortcut),
+                })
+              : t("home.overlay.hint")
+          }
+          checked={overlay?.enabled ?? false}
+          disabled={overlay === null}
+          onChange={(enabled) => update({ enabled })}
+        />
+        <Button
+          variant="ghost"
+          icon={<Subtitles size={16} aria-hidden="true" />}
+          onClick={onOpenSettings}
+        >
+          {t("home.overlay.settings")}
+        </Button>
+      </div>
+      {error && <Notice tone="error">{failureText(error, t)}</Notice>}
+    </Card>
+  );
 }
 
 /** Overview of both translation routes, each with its controls. */
@@ -305,6 +350,7 @@ function HomeScreen({ onOpenSettings, onOpenUsage }: HomeScreenProps) {
           />
         </RouteCard>
       </div>
+      <OverlayToggle settings={settings} onOpenSettings={onOpenSettings} />
       <div>
         <Button variant="secondary" onClick={onOpenSettings}>
           {t("home.openSettings")}

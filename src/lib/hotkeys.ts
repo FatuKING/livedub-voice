@@ -14,6 +14,7 @@ export const HOTKEY_ACTIONS: readonly HotkeyAction[] = [
   "toggleOutgoing",
   "toggleBoth",
   "pushToTalk",
+  "toggleOverlay",
 ];
 
 /** The shortcut each action gets by default (mirrors `HotkeyAction::default_binding`). */
@@ -22,6 +23,7 @@ export const DEFAULT_BINDINGS: Record<HotkeyAction, string | null> = {
   toggleOutgoing: "Ctrl+Alt+KeyO",
   toggleBoth: "Ctrl+Alt+KeyB",
   pushToTalk: "F8",
+  toggleOverlay: "Ctrl+Alt+KeyT",
 };
 
 /** Keys that may be used without Ctrl, Alt or Win (they do not type anything). */

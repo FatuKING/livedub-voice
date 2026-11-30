@@ -31,7 +31,7 @@ const NO_CAP: CapStatus = {
 };
 
 const SETTINGS: Settings = {
-  version: 6,
+  version: 7,
   uiLanguage: "en",
   incoming: {
     enabled: false,
@@ -53,6 +53,14 @@ const SETTINGS: Settings = {
   closeQuitsApp: false,
   trayNoticeShown: false,
   onboardingCompleted: true,
+  overlay: {
+    enabled: false,
+    directions: "incoming",
+    fontSize: 28,
+    backgroundOpacity: 70,
+    locked: true,
+    bounds: null,
+  },
 };
 
 function snapshot(overrides: Partial<UsageSnapshot> = {}): UsageSnapshot {

@@ -26,7 +26,7 @@ const openUrlMock = vi.mocked(openUrl);
 const FAKE_KEY = "sk-test-0000000000000000000000abcd";
 
 const SETTINGS: Settings = {
-  version: 6,
+  version: 7,
   uiLanguage: "en",
   incoming: {
     enabled: false,
@@ -48,6 +48,14 @@ const SETTINGS: Settings = {
   closeQuitsApp: false,
   trayNoticeShown: false,
   onboardingCompleted: false,
+  overlay: {
+    enabled: false,
+    directions: "incoming",
+    fontSize: 28,
+    backgroundOpacity: 70,
+    locked: true,
+    bounds: null,
+  },
 };
 
 const MIC: AudioDevice = {

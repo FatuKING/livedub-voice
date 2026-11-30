@@ -109,6 +109,14 @@ export const en = {
     howToUse: "How to use",
     hideGuide: "Hide guide",
     /** The voice indicator of a running direction. */
+    /** The captions overlay switch. */
+    overlay: {
+      title: "Captions overlay",
+      hint: "Shows the live captions over your call or game, so you do not need this window.",
+      hintShortcut:
+        "Shows the live captions over your call or game, so you do not need this window. Shortcut: {shortcut}.",
+      settings: "Overlay settings",
+    },
     voice: {
       label: "Voice",
       speaking: "Speaking",
@@ -228,6 +236,7 @@ export const en = {
         toggleOutgoing: "Turn outgoing on or off",
         toggleBoth: "Turn both on or off",
         pushToTalk: "Push-to-talk key",
+        toggleOverlay: "Show or hide the captions overlay",
       },
       none: "None",
       recording: "Press the keys… (Esc to cancel)",
@@ -262,6 +271,30 @@ export const en = {
       quitHint:
         "Stops both translations, gives the apps their volume back and closes the app.",
       quitError: "Could not quit: {error}",
+    },
+    overlay: {
+      eyebrow: "On screen",
+      title: "Captions overlay",
+      intro:
+        "A small window that stays on top of your screen and shows the live captions, so you can read them during a call or a game. Changes here apply at once.",
+      enabled: "Show the captions overlay",
+      fullscreenHint:
+        "It shows over windowed and borderless fullscreen games. It cannot show over a game in exclusive fullscreen: set the game to borderless (or windowed fullscreen).",
+      directions: {
+        label: "Captions to show",
+        incoming: "What others say",
+        outgoing: "What you say",
+        both: "Both",
+      },
+      fontSize: "Text size",
+      px: "{value} px",
+      opacity: "Background",
+      unlock: "Unlock to move and resize",
+      lock: "Lock in place",
+      lockedHint: "Locked: clicks go through the captions to the app below.",
+      unlockedHint:
+        "Unlocked: drag the captions to move them and drag the corner to resize them. Lock them when they are in place.",
+      resetPosition: "Reset position",
     },
     setup: {
       eyebrow: "Setup",
@@ -567,6 +600,7 @@ export const en = {
     quit: "Quit LiveDub Voice",
     incoming: "Incoming (others → you)",
     outgoing: "Outgoing (you → others)",
+    overlay: "Captions overlay",
     states: {
       idle: "Off",
       connecting: "Connecting…",
@@ -575,6 +609,23 @@ export const en = {
       stopping: "Finishing…",
       error: "Error",
     },
+  },
+
+  /** The captions overlay window (and its errors in the panel). */
+  overlay: {
+    moveHint: "Drag to move",
+    lock: "Lock",
+    resize: "Drag to resize",
+    who: {
+      incoming: "Others",
+      outgoing: "You",
+    },
+    sample: {
+      incoming: "What others say shows up here, translated.",
+      outgoing: "What you say shows up here, translated.",
+    },
+    loadError: "Could not read the captions overlay settings: {error}",
+    saveError: "Could not change the captions overlay: {error}",
   },
 
   /** The one-off notice the first time the window is closed. */

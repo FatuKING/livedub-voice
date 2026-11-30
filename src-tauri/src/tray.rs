@@ -8,7 +8,7 @@
 //!   time, the window stays open and the panel shows a one-off notice explaining it (the
 //!   `close-to-tray-notice` event); the user then hides it ([`hide_to_tray`]) or quits.
 //! - **Tray menu:** open LiveDub Voice, start/stop each direction (a check mark and the current
-//!   state), quit. A left click on the icon opens or focuses the window.
+//!   state), show/hide the captions overlay, quit. A left click on the icon opens or focuses the window.
 //! - **Quit** (tray menu or Settings) exits the app, which goes through the usual graceful
 //!   shutdown (`commands::shut_down_pipelines`: `session.close`, threads joined, cable
 //!   released, ducked apps restored).
@@ -29,7 +29,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, Tray
 use tauri::{AppHandle, Manager, Wry};
 
 use crate::pipeline::{Direction, PipelineManager, PipelineState};
-use crate::settings::Settings;
+use crate::settings::{Settings, SettingsStore};
 
 /// Label of the main window (the only one).
 pub const MAIN_WINDOW: &str = "main";
@@ -42,6 +42,7 @@ const TRAY_ID: &str = "livedub";
 const OPEN_ID: &str = "open";
 const INCOMING_ID: &str = "incoming";
 const OUTGOING_ID: &str = "outgoing";
+const OVERLAY_ID: &str = "overlay";
 const QUIT_ID: &str = "quit";
 
 /// What closing the window does.
@@ -78,6 +79,8 @@ pub struct TrayLabels {
     pub incoming: String,
     /// "Outgoing (you → others)".
     pub outgoing: String,
+    /// "Captions overlay".
+    pub overlay: String,
     /// The state of a direction, next to its name.
     pub states: StateLabels,
 }
@@ -115,6 +118,7 @@ impl Default for TrayLabels {
             quit: "Quit LiveDub Voice".into(),
             incoming: "Incoming (others → you)".into(),
             outgoing: "Outgoing (you → others)".into(),
+            overlay: "Captions overlay".into(),
             states: StateLabels {
                 idle: "Off".into(),
                 connecting: "Connecting…".into(),
@@ -162,6 +166,7 @@ struct TrayMenu {
     open: MenuItem<Wry>,
     incoming: CheckMenuItem<Wry>,
     outgoing: CheckMenuItem<Wry>,
+    overlay: CheckMenuItem<Wry>,
     quit: MenuItem<Wry>,
 }
 
@@ -208,6 +213,14 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         false,
         None::<&str>,
     )?;
+    let overlay = CheckMenuItem::with_id(
+        app,
+        OVERLAY_ID,
+        &labels.overlay,
+        true,
+        overlay_enabled(app),
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, QUIT_ID, &labels.quit, true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
@@ -216,6 +229,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             &PredefinedMenuItem::separator(app)?,
             &incoming,
             &outgoing,
+            &overlay,
             &PredefinedMenuItem::separator(app)?,
             &quit,
         ],
@@ -245,9 +259,17 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         open,
         incoming,
         outgoing,
+        overlay,
         quit,
     });
     Ok(())
+}
+
+/// Whether the captions overlay is on (its tray item is checked).
+fn overlay_enabled(app: &AppHandle) -> bool {
+    app.try_state::<SettingsStore>()
+        .and_then(|store| store.get().ok())
+        .is_some_and(|settings| settings.overlay.enabled)
 }
 
 /// The app icon at the size Windows draws tray icons (16 px at 100 % scaling, 24 px at 150 %…).
@@ -278,6 +300,14 @@ fn on_menu(app: &AppHandle, id: &str) {
         OPEN_ID => show_window(app),
         INCOMING_ID => toggle(app, Direction::Incoming),
         OUTGOING_ID => toggle(app, Direction::Outgoing),
+        OVERLAY_ID => {
+            // The check mark toggles itself on click: put it back until the settings say
+            // otherwise.
+            refresh(app);
+            let app = app.clone();
+            // Not on the main thread: creating the overlay window waits for it.
+            tauri::async_runtime::spawn(async move { crate::overlay::toggle(&app) });
+        }
         QUIT_ID => {
             tracing::info!("quit from the tray");
             app.exit(0);
@@ -359,6 +389,8 @@ pub fn refresh(app: &AppHandle) {
                     .set_text(item_text(&labels, Direction::Outgoing, outgoing))
             })
             .and_then(|()| menu.outgoing.set_checked(is_active(outgoing)))
+            .and_then(|()| menu.overlay.set_text(&labels.overlay))
+            .and_then(|()| menu.overlay.set_checked(overlay_enabled(&handle)))
             .and_then(|()| {
                 menu.icon
                     .set_tooltip(Some(tooltip(&labels, incoming, outgoing)))
@@ -468,6 +500,7 @@ mod tests {
             "quit": "Salir de LiveDub Voice",
             "incoming": "Entrante",
             "outgoing": "Saliente",
+            "overlay": "Subtítulos flotantes",
             "states": {
                 "idle": "Apagada",
                 "connecting": "Conectando…",

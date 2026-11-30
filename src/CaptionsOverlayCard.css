@@ -1,0 +1,40 @@
+.ld-overlay-card__text {
+  color: var(--color-text-muted);
+}
+
+.ld-overlay-card__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-4);
+}
+
+.ld-overlay-card__position {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.ld-overlay-card__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.ld-overlay-card__hint {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/* Home: the overlay switch with a link to its settings. */
+.ld-overlay-home {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.ld-overlay-home > .ld-toggle {
+  flex: 1 1 20rem;
+}
