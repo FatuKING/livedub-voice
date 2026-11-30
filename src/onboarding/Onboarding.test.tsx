@@ -72,10 +72,24 @@ const SPEAKERS: AudioDevice = {
   isDefault: true,
   isVirtualCable: false,
 };
+const HEADPHONES: AudioDevice = {
+  id: "headphones",
+  name: "Headphones (WH-1000XM4 Stereo)",
+  kind: "output",
+  isDefault: false,
+  isVirtualCable: false,
+};
 const CABLE: AudioDevice = {
   id: "cable",
   name: "CABLE Input (VB-Audio Virtual Cable)",
   kind: "output",
+  isDefault: false,
+  isVirtualCable: true,
+};
+const CABLE_MIC: AudioDevice = {
+  id: "cable-mic",
+  name: "CABLE Output (VB-Audio Virtual Cable)",
+  kind: "input",
   isDefault: false,
   isVirtualCable: true,
 };
@@ -145,6 +159,13 @@ function goTo(step: string) {
   fireEvent.click(within(stepper()).getByRole("button", { name: step }));
 }
 
+/** Matches a paragraph by its whole text, across inline elements such as `<strong>`. */
+function paragraph(text: string) {
+  return screen.getByText(
+    (_, element) => element?.tagName === "P" && element.textContent === text,
+  );
+}
+
 describe("Onboarding", () => {
   beforeEach(() => {
     invokeMock.mockReset();
@@ -162,15 +183,20 @@ describe("Onboarding", () => {
         name: "Welcome to LiveDub Voice",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Step 1 of 6")).toBeInTheDocument();
+    expect(
+      screen.getByText("LiveDub Voice translates your calls and games live."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("You hear others in your language"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Others hear you in theirs")).toBeInTheDocument();
     const steps = within(stepper()).getAllByRole("button");
     expect(steps.map((step) => step.textContent)).toEqual([
       "1Welcome",
       "2OpenAI API key",
       "3Headphones",
-      "4Virtual cable",
-      "5Privacy",
-      "6Quick guide",
+      "4Virtual mic",
+      "5Privacy and guide",
     ]);
     expect(steps[0]).toHaveAttribute("aria-current", "step");
     expect(
@@ -186,10 +212,9 @@ describe("Onboarding", () => {
 
     const title = screen.getByRole("heading", {
       level: 1,
-      name: "Connect your OpenAI account",
+      name: "Your OpenAI API key",
     });
     expect(title).toHaveFocus();
-    expect(screen.getByText("Step 2 of 6")).toBeInTheDocument();
     expect(
       within(stepper()).getByRole("button", { name: "Welcome (done)" }),
     ).toBeInTheDocument();
@@ -215,7 +240,7 @@ describe("Onboarding", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Bienvenida a LiveDub Voice",
+        name: "Te damos la bienvenida a LiveDub Voice",
       }),
     ).toBeInTheDocument();
     await waitFor(() =>
@@ -235,16 +260,34 @@ describe("Onboarding", () => {
     expect(invokeMock).toHaveBeenCalledWith("complete_onboarding");
   });
 
-  it("finishes on the last step and remembers it", async () => {
+  it("finishes on the last step, with privacy and the guide, and remembers it", async () => {
     mockBackend();
     const onDone = renderOnboarding();
 
-    goTo("Quick guide");
+    goTo("Privacy and guide");
     expect(
-      screen.getByRole("heading", {
-        level: 1,
-        name: "How to use LiveDub Voice",
-      }),
+      screen.getByRole("heading", { level: 1, name: "Before you start" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Audio goes only to OpenAI. No recordings, no usage data. Tell others you are using a translator.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Hear others" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Be heard" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === "LI" &&
+          element.textContent === "On Home, press Start outgoing.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("table", { name: "Where to choose the microphone" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("row", { name: /Discord/ })).toBeInTheDocument();
     fireEvent.click(
@@ -281,29 +324,38 @@ describe("Onboarding", () => {
       );
     }
 
-    it("explains the cost per direction and links to OpenAI", () => {
+    it("says what one side costs and links to OpenAI", async () => {
       mockBackend();
       renderOnboarding();
       goTo("OpenAI API key");
 
+      // From PRICE_PER_MINUTE_USD: $0.034 × 60 ≈ $2 per hour for one side.
       expect(
         screen.getByText(
-          /\$0\.034 per audio minute for each direction that is on: about \$2 per hour with one direction/,
+          "OpenAI does the translation and bills you directly: about $2 per hour for each side you turn on.",
         ),
       ).toBeInTheDocument();
-      fireEvent.click(
-        screen.getByRole("button", {
-          name: "Open platform.openai.com/api-keys",
-        }),
-      );
+      expect(await screen.findByText("Not set")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Open OpenAI" }));
       expect(openUrlMock).toHaveBeenCalledWith(
         "https://platform.openai.com/api-keys",
       );
-      fireEvent.click(
-        screen.getByRole("button", { name: "Set a budget in OpenAI" }),
-      );
+      fireEvent.click(screen.getByRole("button", { name: "Set a limit" }));
       expect(openUrlMock).toHaveBeenCalledWith(
         "https://platform.openai.com/settings/organization/limits",
+      );
+    });
+
+    it("reports a browser that does not open", async () => {
+      mockBackend();
+      openUrlMock.mockRejectedValueOnce(new Error("no browser"));
+      renderOnboarding();
+      goTo("OpenAI API key");
+
+      fireEvent.click(screen.getByRole("button", { name: "Open OpenAI" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Could not open the browser",
       );
     });
 
@@ -320,6 +372,7 @@ describe("Onboarding", () => {
         key: FAKE_KEY,
       });
       expect(screen.getByText("Valid")).toBeInTheDocument();
+      expect(screen.getByText("sk-…abcd")).toBeInTheDocument();
     });
 
     it("reports a key OpenAI rejects", async () => {
@@ -335,20 +388,85 @@ describe("Onboarding", () => {
     });
   });
 
-  describe("virtual cable step", () => {
-    it("shows a cable as ready and chooses it as the outgoing output", async () => {
-      mockBackend({ devices: [MIC, SPEAKERS, CABLE] });
+  describe("headphones step", () => {
+    it("saves the headphones chosen as the incoming output", async () => {
+      mockBackend({ devices: [MIC, SPEAKERS, HEADPHONES, CABLE] });
       renderOnboarding();
 
-      goTo("Virtual cable");
+      goTo("Headphones");
 
       expect(
-        await screen.findByText(/Chosen as the outgoing output/),
+        screen.getByText(
+          "With speakers, others hear an echo of the translation.",
+        ),
       ).toBeInTheDocument();
-      expect(screen.getByText("Virtual cable found")).toBeInTheDocument();
-      expect(screen.getByText("Ready")).toBeInTheDocument();
+      await screen.findByRole("option", {
+        name: "Headphones (WH-1000XM4 Stereo)",
+      });
+      const select = screen.getByLabelText("Your headphones");
+      expect(select).toHaveValue("");
+
+      fireEvent.change(select, { target: { value: "headphones" } });
+
+      await waitFor(() =>
+        expect(invokeMock).toHaveBeenCalledWith("save_settings", {
+          settings: {
+            ...SETTINGS,
+            incoming: { ...SETTINGS.incoming, outputDeviceId: "headphones" },
+          },
+        }),
+      );
+      expect(select).toHaveValue("headphones");
+    });
+
+    it("shows the headphones already chosen", async () => {
+      mockBackend({
+        settings: {
+          ...SETTINGS,
+          incoming: { ...SETTINGS.incoming, outputDeviceId: "headphones" },
+        },
+        devices: [SPEAKERS, HEADPHONES],
+      });
+      renderOnboarding();
+
+      goTo("Headphones");
+
+      await waitFor(() =>
+        expect(screen.getByLabelText("Your headphones")).toHaveValue(
+          "headphones",
+        ),
+      );
+    });
+
+    it("reports devices it cannot list", async () => {
+      invokeMock.mockImplementation((command) =>
+        command === "list_audio_devices"
+          ? // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+            Promise.reject({ code: "audio", message: "no devices" })
+          : Promise.resolve(SETTINGS),
+      );
+      renderOnboarding();
+
+      goTo("Headphones");
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Could not list your audio devices",
+      );
+    });
+  });
+
+  describe("virtual microphone step", () => {
+    it("chooses a cable, says it is ready and names the microphone to pick", async () => {
+      mockBackend({ devices: [MIC, CABLE_MIC, SPEAKERS, CABLE] });
+      renderOnboarding();
+
+      goTo("Virtual mic");
+
+      expect(await screen.findByText("Ready")).toBeInTheDocument();
       expect(
-        screen.getByText(/sends your translated voice to CABLE Input/),
+        paragraph(
+          "In Discord, Meet or your game, choose CABLE Output as your microphone.",
+        ),
       ).toBeInTheDocument();
       expect(invokeMock).toHaveBeenCalledWith("save_settings", {
         settings: {
@@ -368,18 +486,16 @@ describe("Onboarding", () => {
       });
       renderOnboarding();
 
-      goTo("Virtual cable");
+      goTo("Virtual mic");
 
-      expect(
-        await screen.findByText(/Chosen as the outgoing output/),
-      ).toBeInTheDocument();
+      expect(await screen.findByText("Ready")).toBeInTheDocument();
       expect(invokeMock).not.toHaveBeenCalledWith(
         "save_settings",
         expect.anything(),
       );
     });
 
-    it("explains how to get a cable when none is installed", async () => {
+    it("explains how to install VB-CABLE when there is no cable", async () => {
       mockBackend({
         devices: [
           [MIC, SPEAKERS],
@@ -388,14 +504,14 @@ describe("Onboarding", () => {
       });
       renderOnboarding();
 
-      goTo("Virtual cable");
+      goTo("Virtual mic");
 
+      expect(await screen.findByText("Not installed")).toBeInTheDocument();
       expect(
-        await screen.findByText("No virtual cable found"),
+        screen.getByText("Download VB-CABLE and unzip it."),
       ).toBeInTheDocument();
-      expect(screen.getByText("Not installed")).toBeInTheDocument();
       expect(
-        screen.getByText(/the incoming translation does not need a cable/),
+        screen.getByText("Only want to hear others? Skip this step."),
       ).toBeInTheDocument();
       expect(invokeMock).not.toHaveBeenCalledWith(
         "save_settings",
@@ -407,21 +523,19 @@ describe("Onboarding", () => {
 
       // Installed meanwhile: looking again finds it.
       fireEvent.click(screen.getByRole("button", { name: "Check again" }));
-      expect(
-        await screen.findByText("Virtual cable found"),
-      ).toBeInTheDocument();
+      expect(await screen.findByText("Ready")).toBeInTheDocument();
     });
 
     it("can be skipped without a cable", async () => {
       mockBackend();
       renderOnboarding();
-      goTo("Virtual cable");
-      await screen.findByText("No virtual cable found");
+      goTo("Virtual mic");
+      await screen.findByText("Not installed");
 
       next();
 
       expect(
-        screen.getByRole("heading", { level: 1, name: "Privacy and consent" }),
+        screen.getByRole("heading", { level: 1, name: "Before you start" }),
       ).toBeInTheDocument();
     });
   });
@@ -431,22 +545,17 @@ describe("Onboarding", () => {
     const onDone = renderOnboarding("light");
 
     expect(
-      screen.getByRole("heading", { level: 1, name: "Privacy and consent" }),
+      screen.getByRole("heading", { level: 1, name: "Before you start" }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Your setup is already done/)).toBeInTheDocument();
-    expect(screen.getByText("Step 1 of 2")).toBeInTheDocument();
     expect(
       within(stepper())
         .getAllByRole("button")
         .map((step) => step.textContent),
-    ).toEqual(["1Privacy", "2Quick guide"]);
-    expect(
-      screen.getByText(
-        /sends the voices of the people you talk with to OpenAI/,
-      ),
-    ).toBeInTheDocument();
+    ).toEqual(["1Privacy and guide"]);
+    expect(screen.getByText(/Audio goes only to OpenAI/)).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /Discord/ })).toBeInTheDocument();
 
-    next();
     fireEvent.click(
       screen.getByRole("button", { name: "Start using LiveDub Voice" }),
     );

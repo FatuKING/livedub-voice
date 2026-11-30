@@ -1,0 +1,16 @@
+.ld-direction-badge {
+  display: inline-flex;
+  flex: none;
+  padding: var(--space-2);
+  border-radius: 50%;
+}
+
+.ld-direction-badge--incoming {
+  background: var(--color-incoming-soft);
+  color: var(--color-incoming);
+}
+
+.ld-direction-badge--outgoing {
+  background: var(--color-outgoing-soft);
+  color: var(--color-outgoing);
+}

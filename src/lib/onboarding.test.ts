@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AudioDevice } from "./api";
 import {
   ONBOARDING_STEPS,
+  cableMicName,
+  chooseOutputDevice,
   loadStartup,
   onboardingMode,
   preferredCable,
@@ -56,7 +58,7 @@ describe("onboardingMode", () => {
     expect(
       onboardingMode({ onboardingCompleted: false }, { hasKey: true }),
     ).toBe("light");
-    expect(ONBOARDING_STEPS.light).toEqual(["privacy", "guide"]);
+    expect(ONBOARDING_STEPS.light).toEqual(["start"]);
   });
 
   it("shows nothing once the setup was finished or skipped", () => {
@@ -153,5 +155,69 @@ describe("virtual cables", () => {
     );
     expect(preferredCable([VOICEMEETER], null)).toBe(VOICEMEETER);
     expect(preferredCable([], null)).toBeNull();
+  });
+});
+
+describe("cableMicName", () => {
+  const VOICEMEETER_MIC = device(
+    "vm-out",
+    "VoiceMeeter Output (VB-Audio VoiceMeeter VAIO)",
+    "input",
+    true,
+  );
+
+  it("names the recording side of the cable", () => {
+    const devices = [CABLE_OUTPUT, VOICEMEETER_MIC, CABLE_INPUT, VOICEMEETER];
+    expect(cableMicName(CABLE_INPUT, devices)).toBe("CABLE Output");
+    expect(cableMicName(VOICEMEETER, devices)).toBe("VoiceMeeter Output");
+  });
+
+  it("uses the only virtual microphone when the names do not pair", () => {
+    const line = device("line", "Line 1 (Virtual Audio Cable)", "output", true);
+    const mic = device("mic", "Mic 1 (Virtual Audio Cable)", "input", true);
+    expect(cableMicName(line, [line, mic])).toBe("Mic 1");
+  });
+
+  it("falls back to CABLE Output for VB-CABLE, else gives up", () => {
+    expect(cableMicName(CABLE_INPUT, [CABLE_INPUT])).toBe("CABLE Output");
+    expect(cableMicName(VOICEMEETER, [VOICEMEETER])).toBeNull();
+  });
+});
+
+describe("chooseOutputDevice", () => {
+  const SETTINGS = {
+    incoming: { outputDeviceId: null, originalVolume: 20 },
+    outgoing: { outputDeviceId: "cable", talkMode: "voiceDetection" },
+  };
+
+  beforeEach(() => {
+    invokeMock.mockReset();
+    invokeMock.mockImplementation((command, args) =>
+      Promise.resolve(
+        command === "get_settings"
+          ? SETTINGS
+          : (args as { settings: unknown }).settings,
+      ),
+    );
+  });
+
+  it("saves the output of one direction on top of the saved settings", async () => {
+    await chooseOutputDevice("incoming", "headphones");
+
+    expect(invokeMock).toHaveBeenCalledWith("save_settings", {
+      settings: {
+        ...SETTINGS,
+        incoming: { ...SETTINGS.incoming, outputDeviceId: "headphones" },
+      },
+    });
+  });
+
+  it("saves nothing when the device is already the output", async () => {
+    await chooseOutputDevice("outgoing", "cable");
+
+    expect(invokeMock).not.toHaveBeenCalledWith(
+      "save_settings",
+      expect.anything(),
+    );
   });
 });

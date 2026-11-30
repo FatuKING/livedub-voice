@@ -1,3 +1,9 @@
+.ld-ui-language {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
 .ld-ui-language .ld-field {
   max-width: 22rem;
 }

@@ -27,7 +27,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-top: auto;
+}
+
+/* Buttons never wrap their label; the row wraps instead. */
+.ld-onboarding__buttons .ld-button,
+.ld-onboarding__tip .ld-button {
+  white-space: nowrap;
 }
 
 .ld-onboarding__muted {
@@ -49,33 +54,45 @@
   color: var(--color-text-muted);
 }
 
-/* Round icon badge (sun = highlight). */
-.ld-onboarding__badge {
-  display: inline-flex;
-  flex: none;
-  padding: var(--space-2);
-  border-radius: 50%;
-  background: var(--color-sun-soft);
-  color: var(--color-sun-text);
-}
-
-.ld-onboarding__points {
+/* Welcome: "You hear others…" / "Others hear you…", each with its direction's badge. */
+.ld-onboarding__sides {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
 }
 
-.ld-onboarding__point {
+.ld-onboarding__sides li {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-3);
 }
 
-.ld-onboarding__point-title {
-  margin-bottom: var(--space-1);
-  font-size: var(--font-size-md);
+/* A status pill with the sentence that explains it. */
+.ld-onboarding__result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.ld-onboarding__result strong {
   font-weight: var(--font-weight-bold);
+}
+
+/* A tip with its link button on the right (below it when it does not fit). */
+.ld-onboarding__tip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.ld-onboarding__field .ld-field {
+  max-width: 22rem;
 }

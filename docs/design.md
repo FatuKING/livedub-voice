@@ -99,43 +99,49 @@ Weights: 400 body, 600 labels and buttons, 700 titles and chips.
 
 Reusable primitives live in [`src/components/`](../src/components). Build new screens from them; add a new primitive there (with its own CSS file) rather than styling a one-off inside a screen.
 
-| Component          | What it is                                                                                                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Button`           | Variants `primary` (neutral ink), `secondary`, `ghost`, `incoming`, `outgoing`. Optional icon.                                                    |
-| `Card`             | Boarding-pass surface. `direction` adds the colored stripe; `eyebrow`, `title`, `aside`.                                                          |
-| `Perforation`      | Dashed tear line with notches, to split a card in two parts.                                                                                      |
-| `Field`            | Label + control + hint wiring (ids, `aria-describedby`). Base of the inputs below.                                                                |
-| `TextField`        | Single-line text input.                                                                                                                           |
-| `SecretField`      | Password-style input with a show/hide toggle, for secrets such as the API key.                                                                    |
-| `Select`           | Native `<select>` with Ruta styling (keeps native keyboard/screen-reader behavior).                                                               |
-| `Slider`           | Range input with its formatted value next to the label; `direction` sets its color.                                                               |
-| `Toggle`           | Switch (`role="switch"` checkbox); `direction` sets its "on" color.                                                                               |
-| `SegmentedControl` | Two or three options side by side (native radio group in a fieldset); `direction` colors the chosen one, which also gets a border.                |
-| `LanguageRoute`    | The route motif: `to`, `direction`, `size`, optional `from` (omitted = auto-detected, shown as "Auto"). Announced as "Any language to Spanish".   |
-| `LevelMeter`       | VU bar on a dB scale (−60 to 0 dBFS) with a peak tick (sun near clipping); `role="meter"`.                                                        |
-| `StatusPill`       | Small state label with a dot. Tones `neutral`, `incoming`, `outgoing`, `sun`, `danger`.                                                           |
-| `ShortcutField`    | Records a keyboard shortcut: click, press the combination (Esc cancels), clear button. Recording takes the `direction` color; errors under it.    |
-| `VoiceIndicator`   | Whether a running direction hears speech: an icon and "Speaking" (direction color) or "Listening" (muted), with an optional muted hint.           |
-| `Dialog`           | Modal question over the panel (title, body, actions). Focus starts on the first action and stays inside; Escape dismisses it. Use sparingly.      |
-| `Notice`           | Inline message: `info`, `success`, `warning`, `error` (errors use `role="alert"`).                                                                |
-| `PageHeader`       | Screen title and description, optional `eyebrow` ("Step 2 of 6") and `actions` (buttons on the right); the title receives focus after navigation. |
-| `Stepper`          | Vertical step indicator (numbered buttons, `aria-current="step"`, amber marker like the active nav item); any step can be reached by keyboard.    |
-| `LogoMark`         | The app icon without its tile: a two-tone voice wave of nine bars, teal (others), sun in the middle (translation), coral (you); crisp at 28 px.   |
+| Component          | What it is                                                                                                                                                     |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`           | Variants `primary` (neutral ink), `secondary`, `ghost`, `incoming`, `outgoing`. Optional icon.                                                                 |
+| `Card`             | Boarding-pass surface. `direction` adds the colored stripe; `eyebrow`, `title`, `aside`.                                                                       |
+| `Perforation`      | Dashed tear line with notches, to split a card in two parts.                                                                                                   |
+| `Field`            | Label + control + hint wiring (ids, `aria-describedby`). Base of the inputs below.                                                                             |
+| `TextField`        | Single-line text input.                                                                                                                                        |
+| `SecretField`      | Password-style input with a show/hide toggle, for secrets such as the API key.                                                                                 |
+| `Select`           | Native `<select>` with Ruta styling (keeps native keyboard/screen-reader behavior).                                                                            |
+| `Slider`           | Range input with its formatted value next to the label; `direction` sets its color.                                                                            |
+| `Toggle`           | Switch (`role="switch"` checkbox); `direction` sets its "on" color.                                                                                            |
+| `SegmentedControl` | Two or three options side by side (native radio group in a fieldset); `direction` colors the chosen one, which also gets a border.                             |
+| `LanguageRoute`    | The route motif: `to`, `direction`, `size`, optional `from` (omitted = auto-detected, shown as "Auto"). Announced as "Any language to Spanish".                |
+| `LevelMeter`       | VU bar on a dB scale (−60 to 0 dBFS) with a peak tick (sun near clipping); `role="meter"`.                                                                     |
+| `StatusPill`       | Small state label with a dot. Tones `neutral`, `incoming`, `outgoing`, `sun`, `danger`.                                                                        |
+| `ShortcutField`    | Records a keyboard shortcut: click, press the combination (Esc cancels), clear button. Recording takes the `direction` color; errors under it.                 |
+| `VoiceIndicator`   | Whether a running direction hears speech: an icon and "Speaking" (direction color) or "Listening" (muted), with an optional muted hint.                        |
+| `Dialog`           | Modal question over the panel (title, body, actions). Focus starts on the first action and stays inside; Escape dismisses it. Use sparingly.                   |
+| `Notice`           | Inline message: `info`, `success`, `warning`, `error` (errors use `role="alert"`).                                                                             |
+| `PageHeader`       | Screen title and description, optional `eyebrow` (a small uppercase label) and `actions` (buttons on the right); the title receives focus after navigation.    |
+| `Stepper`          | Vertical step indicator (numbered buttons, `aria-current="step"`, amber marker like the active nav item); any step can be reached by keyboard.                 |
+| `DirectionBadge`   | Round icon in a direction's color: headphones on teal-soft (hear others), a microphone on coral-soft (be heard). Decorative, next to text that names the side. |
+| `LogoMark`         | The app icon without its tile: a two-tone voice wave of nine bars, teal (others), sun in the middle (translation), coral (you); crisp at 28 px.                |
 
 Icons come from `lucide-react` (ISC), imported one by one so only the icons in use are bundled. Icons next to text are decorative (`aria-hidden`).
 
 ## First-run setup
 
-The onboarding replaces the navigation with a `Stepper` in the same sidebar, so it keeps the shell's look. Each step is a screen (`PageHeader` with "Step N of 6", cards, Back/Next at the bottom); "Skip setup" sits at the sidebar's foot. Steps marked done show a check.
+The onboarding replaces the navigation with a `Stepper` in the same sidebar, so it keeps the shell's look. It is the first thing a new user reads, so it stays short:
 
-| Step          | Light                                                          | Dark                                                         |
-| ------------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
-| Welcome       | ![Welcome, light](images/onboarding/1-welcome-light.jpg)       | ![Welcome, dark](images/onboarding/1-welcome-dark.jpg)       |
-| API key       | ![API key, light](images/onboarding/2-api-key-light.jpg)       | ![API key, dark](images/onboarding/2-api-key-dark.jpg)       |
-| Headphones    | ![Headphones, light](images/onboarding/3-headphones-light.jpg) | ![Headphones, dark](images/onboarding/3-headphones-dark.jpg) |
-| Virtual cable | ![Cable, light](images/onboarding/4-cable-found-light.jpg)     | ![Cable, dark](images/onboarding/4-cable-found-dark.jpg)     |
-| Privacy       | ![Privacy, light](images/onboarding/5-privacy-light.jpg)       | ![Privacy, dark](images/onboarding/5-privacy-dark.jpg)       |
-| Quick guide   | ![Guide, light](images/onboarding/6-guide-light.jpg)           | ![Guide, dark](images/onboarding/6-guide-dark.jpg)           |
+- Five steps. Each is a screen with a title, **one** short line under it, **one card** and Back/Next at the bottom; "Skip setup" sits at the sidebar's foot. Steps marked done show a check.
+- No eyebrow + title pairs inside the cards, no paragraphs: numbered steps of one line each, a pill for a state ("Ready", "Not installed"), a `Perforation` before a side note (a tip, "Skip this step").
+- No jargon: the sides are "hear others" (teal, `DirectionBadge` with headphones) and "be heard" (coral, a microphone), never "incoming/outgoing" or "direction"; the cable is a "virtual microphone".
+- Button labels are a few words ("Open OpenAI", "Set a limit") and never wrap at 800 px: a row of buttons wraps as a whole instead.
+
+| Step               | Light                                                                | Dark                                                               |
+| ------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Welcome            | ![Welcome, light](images/onboarding/1-welcome-light.jpg)             | ![Welcome, dark](images/onboarding/1-welcome-dark.jpg)             |
+| API key            | ![API key, light](images/onboarding/2-api-key-light.jpg)             | ![API key, dark](images/onboarding/2-api-key-dark.jpg)             |
+| Headphones         | ![Headphones, light](images/onboarding/3-headphones-light.jpg)       | ![Headphones, dark](images/onboarding/3-headphones-dark.jpg)       |
+| Virtual microphone | ![Cable found, light](images/onboarding/4-cable-found-light.jpg)     | ![Cable found, dark](images/onboarding/4-cable-found-dark.jpg)     |
+| No cable yet       | ![Cable missing, light](images/onboarding/4-cable-missing-light.jpg) | ![Cable missing, dark](images/onboarding/4-cable-missing-dark.jpg) |
+| Privacy and guide  | ![Privacy and guide, light](images/onboarding/5-start-light.jpg)     | ![Privacy and guide, dark](images/onboarding/5-start-dark.jpg)     |
 
 ## Captions overlay
 
@@ -175,7 +181,7 @@ The panel is translated into **English and Spanish**; the user picks it in Setti
 - Every user-visible string — labels, hints, placeholders, `aria-label`s, empty states, notices, error texts — lives in the dictionaries in [`src/i18n/`](../src/i18n): [`en.ts`](../src/i18n/en.ts) is the source of truth, [`es.ts`](../src/i18n/es.ts) must have the same keys (a missing key fails `tsc` and a test). Add new strings in **both** languages, in the same change.
 - Read them with `useT()` (`t("settings.title")`, `{name}` placeholders, `one`/`other` plurals by `count`) or `useI18n()` for `rich()` (React nodes in placeholders) and the `format` helpers. Format numbers, prices (USD) and dates with `format`, never by hand.
 - Core errors arrive as `{ code, message }`: give each new code a message under `errors` and show it with `translateError()`; unknown codes fall back to the core's English message.
-- Spanish is neutral: no "tú"/"vos" verb forms (prefer infinitives and impersonal phrasing; "tu"/"te" are fine). Product terms (LiveDub Voice, OpenAI, API key, VB-CABLE) stay as they are.
+- Talk to the user: imperative English ("Choose your headphones"), neutral Spanish with "tú" ("Elige tus auriculares"), never voseo ("Elegí"). The first-run setup and the quick guide follow this; older screens still use Spanish infinitives ("Elegir…") and move over when they are reworded. Product terms (LiveDub Voice, OpenAI, API key, VB-CABLE) stay as they are.
 - Leave room for text that grows: Spanish runs ~20–30% longer than English.
 - Code, comments, commits and docs stay in English; only the dictionaries hold other languages.
 

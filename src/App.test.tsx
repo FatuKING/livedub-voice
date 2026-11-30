@@ -213,7 +213,11 @@ describe("App", () => {
           name: "Welcome to LiveDub Voice",
         }),
       ).toBeInTheDocument();
-      expect(screen.getByText("Step 1 of 6")).toBeInTheDocument();
+      expect(
+        within(
+          screen.getByRole("navigation", { name: "Setup steps" }),
+        ).getAllByRole("button"),
+      ).toHaveLength(5);
     });
 
     it("opens the quick guide from Home", () => {
