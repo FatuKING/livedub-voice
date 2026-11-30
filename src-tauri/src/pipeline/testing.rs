@@ -135,6 +135,10 @@ pub(crate) struct MemoryIo {
     /// The input talks (plays the tone) for `.0`, then is silent for `.1`, over and over;
     /// `None` = the tone never stops.
     pub(crate) talk: Option<(Duration, Duration)>,
+    /// While set, the input delivers nothing, like a stalled device. A graceful stop paces its
+    /// trailing silence by the input's clock, so it cannot finish while the input is held:
+    /// tests use it to keep a pipeline in `stopping` for as long as they need.
+    pub(crate) input_held: Arc<AtomicBool>,
 }
 
 impl MemoryIo {
@@ -154,6 +158,7 @@ impl MemoryIo {
             ducking: Arc::default(),
             streams: StreamCounters::default(),
             talk: None,
+            input_held: Arc::default(),
         }
     }
 
@@ -188,12 +193,16 @@ impl MemoryIo {
             (frames(on), frames(on) + frames(off))
         });
         let mut frame: u64 = 0;
+        let held = Arc::clone(&self.input_held);
         let stream = MemoryStream::spawn(
             format.sample_rate,
             self.streams.clone(),
             Arc::clone(&self.input_failure),
             Arc::clone(&self.input_stopped),
             move |frames| {
+                if held.load(Ordering::Relaxed) {
+                    return;
+                }
                 let amplitude = 0.3 * f32::from_bits(volume.load(Ordering::Relaxed));
                 buffer.clear();
                 for _ in 0..frames {
@@ -374,6 +383,19 @@ pub(crate) fn recorder() -> (EventSink, Arc<Mutex<Vec<PipelineEvent>>>) {
         Arc::new(move |event| sink.lock().unwrap().push(event)),
         events,
     )
+}
+
+/// Waits (polling, up to 5 s) until `condition` holds; panics with `what` otherwise. For
+/// waiting on a state instead of sleeping a fixed time and hoping it was reached.
+pub(crate) async fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    while !condition() {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "timed out waiting until {what}"
+        );
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
 }
 
 pub(crate) fn statuses(events: &[PipelineEvent]) -> Vec<PipelineStatus> {
