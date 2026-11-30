@@ -1,8 +1,10 @@
 # Contributing to LiveDub Voice
 
-Thanks for your interest in LiveDub Voice! The project is in early development, so things move fast and some areas are still taking shape. This guide explains how to set up the project and how changes get in.
+Thanks for your interest in LiveDub Voice! This guide explains how to set up the project and how changes get in.
 
-Everything in the project — code, comments, commits, issues and pull requests — is written in **English**.
+- Everything in the project — code, comments, commits, issues and pull requests — is written in **English**. The panel itself is translated into English and Spanish (see [Panel text](#panel-text-english-and-spanish)).
+- [CLAUDE.md](CLAUDE.md) is the source of truth for the requirements, technical decisions and conventions (it is also the context file for AI coding assistants). Read the parts that touch your change first.
+- Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Development setup
 
@@ -31,6 +33,8 @@ Useful commands:
 | Command                         | What it does                   |
 | ------------------------------- | ------------------------------ |
 | `pnpm build`                    | Type-check and build the panel |
+| `pnpm lint`                     | Every check CI runs but tests  |
+| `pnpm test`                     | Panel and Rust tests           |
 | `cargo build` (in `src-tauri/`) | Build the Rust core            |
 | `cargo test` (in `src-tauri/`)  | Run the Rust tests             |
 | `pnpm tauri build`              | Build the Windows installer    |
@@ -88,6 +92,18 @@ cargo test --manifest-path src-tauri/Cargo.toml ducker_ducks_and_restores_a_real
 cargo test --manifest-path src-tauri/Cargo.toml incoming_from_a_tone_player -- --ignored --nocapture
 ```
 
+`translator::openai::tests::probe_idle_session` (also ignored) measures how OpenAI treats a session that receives no audio for minutes; it needs a real API key and two speech WAVs, and spends a few cents. See the test for how to run it.
+
+### Panel text (English and Spanish)
+
+Every string the user can see — labels, hints, `aria-label`s, empty states, notices, error messages — goes through the dictionaries in `src/i18n/`: `en.ts` is the source of truth and `es.ts` must have the same keys (a test checks it). Never hard-code text in a component. A new error code from the core gets a translated message under `errors`. If you don't speak Spanish, add your best attempt and say so in the PR; the maintainer will review it.
+
+The panel uses the **Ruta** design system: read [docs/design.md](docs/design.md) before touching the UI, and use its tokens (`src/styles/tokens.css`) and components (`src/components/`) instead of one-off colors or styles. Check both the light and the dark theme.
+
+### Screenshots
+
+For UI changes, add screenshots to the PR (light and dark). Images in `docs/images/` use sample data only — never a real API key, name or call. To take them without the Rust core, render the panel in a throwaway page that replaces the core with `mockIPC(handler, { shouldMockEvents: true })` from `@tauri-apps/api/mocks` (return settings, devices and usage from the handler, and `emit` status and transcript events to show a running translation), served by Vite. Don't commit the throwaway page.
+
 ## Branches
 
 Create a branch from `main` for each change, named `<type>/<short-slug>`, where `<type>` is the same Conventional Commits type the PR will use:
@@ -121,14 +137,13 @@ fix(panel): keep the API key field masked after validation
 
 ## Pull requests
 
-- **One focused change per pull request.** Smaller PRs are easier to review and merge.
-- Use a Conventional Commits title for the PR (for example `fix: handle device disconnects`).
-- In the description, explain **what** changed and **why**, link the related issue if there is one, and describe **how you tested it** (commands you ran, what you checked manually in the app).
-- Make sure `pnpm build` and `cargo build` pass before asking for review.
-- Pull requests must pass the `CI / checks` workflow (GitHub Actions on Windows: lint, tests and build) before they can be merged.
-- PRs are merged by the maintainer using **squash merge** after review (it is the only merge method enabled), so the PR title becomes the commit message on `main`. The branch is deleted automatically after merging.
+- **One focused change per pull request.** Smaller PRs are easier to review and merge. For a larger change, open an issue first to agree on the approach.
+- Use a Conventional Commits title for the PR (for example `fix: handle device disconnects`). It becomes the commit message on `main` and a line in the release notes.
+- Fill in the [PR template](.github/pull_request_template.md): **what** changed and **why**, the related issue, and **how you tested it** (commands you ran, what you checked by hand in the app, with `LIVEDUB_FAKE_TRANSLATOR` or a real key).
+- `pnpm lint` and `pnpm test` must pass locally (see [Code style](#code-style)). Pull requests must also pass the required `CI / checks` job (GitHub Actions on Windows: lint, tests and build) before they can be merged.
+- PRs are merged by the maintainer using **squash merge** after review (it is the only merge method enabled). The branch is deleted automatically after merging.
 
-If a change affects the project requirements or decisions described in [CLAUDE.md](CLAUDE.md), update that file in the same PR.
+If a change affects the requirements or decisions described in [CLAUDE.md](CLAUDE.md), or what the [README](README.md) tells users, update them in the same PR.
 
 ## Code style
 
@@ -147,19 +162,13 @@ Run these from the repository root before opening a pull request:
 
 All four must pass for a pull request to be merged. The recommended VS Code extensions are listed in [`.vscode/extensions.json`](.vscode/extensions.json).
 
-## Reporting bugs
+## Reporting bugs and suggesting features
 
-Open an [issue](https://github.com/FatuKING/livedub-voice/issues) and include:
+Open an [issue](https://github.com/FatuKING/livedub-voice/issues/new/choose) and pick the bug report or feature request form; it asks for what's needed (Windows and app version, which direction, steps, logs).
 
-- What you expected to happen and what happened instead.
-- Steps to reproduce it.
-- Your Windows version, the LiveDub Voice version (or commit), and the apps involved (for example Discord, Teams, a specific game).
-- The audio devices you use, including your virtual audio cable.
-- Relevant log output, if any.
+**Never include your OpenAI API key** (or any other secret) in issues, logs or screenshots, and remove anything private from logs before posting them.
 
-**Never include your OpenAI API key** (or any other secret) in issues, logs or screenshots.
-
-For security issues, please do not open a public issue; contact the maintainer privately through GitHub instead.
+For security issues, please do not open a public issue: follow [SECURITY.md](SECURITY.md).
 
 ## License
 

@@ -1,0 +1,85 @@
+name: Bug report
+description: Something doesn't work as described in the README.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Please check the [Troubleshooting](https://github.com/FatuKING/livedub-voice#troubleshooting) section and the [existing issues](https://github.com/FatuKING/livedub-voice/issues) first.
+
+        > [!WARNING]
+        > **Never paste your OpenAI API key** (it starts with `sk-`) or any other secret. Remove anything private from logs and screenshots before posting: names, call contents, transcripts.
+
+        Security issues: please don't open a public issue. See [SECURITY.md](https://github.com/FatuKING/livedub-voice/blob/main/SECURITY.md).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead? Include the exact error message if the panel showed one.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. In Settings → Incoming, choose "One app" → Discord
+        2. Press Start incoming on Home
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: direction
+    attributes:
+      label: Which part?
+      multiple: true
+      options:
+        - Incoming translation (others → me)
+        - Outgoing translation (me → others)
+        - Captions (panel or overlay)
+        - Usage, cost or spending cap
+        - Keyboard shortcuts or push-to-talk
+        - First-run setup or Settings
+        - System tray
+        - Installer, update or uninstall
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: LiveDub Voice version
+      description: Shown at the bottom left of the panel (or the commit, if you built it yourself).
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: windows-version
+    attributes:
+      label: Windows version
+      description: Run `winver` to see it.
+      placeholder: "Windows 11 24H2 (build 26100)"
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Apps and audio devices
+      description: The call or game app you translate (and whether it runs in a browser), your microphone, headphones and virtual cable.
+      placeholder: |
+        App: Discord desktop
+        Microphone: USB headset
+        Headphones: same headset
+        Virtual cable: VB-CABLE
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Logs are in `%LOCALAPPDATA%\io.github.fatuking.livedubvoice\logs` (paste that into the Explorer address bar). Paste the lines around the problem. They never contain your API key, but **read them first and remove anything private**.
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots (without private data), how often it happens, whether it worked before…
