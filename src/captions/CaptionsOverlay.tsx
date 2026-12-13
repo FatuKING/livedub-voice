@@ -3,6 +3,7 @@ import { Lock, Move } from "lucide-react";
 import {
   useEffect,
   useState,
+  useMemo,
   type CSSProperties,
   type MouseEvent,
 } from "react";
@@ -17,13 +18,23 @@ import { DEFAULT_OVERLAY, shownDirections } from "../lib/captions";
 import { useCaptions } from "./useCaptions";
 import "./CaptionsOverlay.css";
 
+function measureLine(windowWidth: number, fontSize: number) {
+  if (!window.CanvasRenderingContext2D) return () => true;
+  const ctx = document.createElement("canvas").getContext("2d");
+  if (!ctx) return () => true;
+  ctx.font =
+    "600 " + fontSize + "px " + getComputedStyle(document.body).fontFamily;
+  const width = windowWidth - 24 - fontSize * 1.4;
+  return (line: string) => ctx.measureText(line).width <= width;
+}
+
 export interface CaptionsOverlayProps {
   /** The saved overlay settings; the defaults when they could not be read. */
   initial: OverlaySettings | null;
 }
 
 /**
- * The captions overlay window's page: the live captions on a dark plate, the last two lines per
+ * The captions overlay window's page: the live captions on a dark plate, up to two lines per
  * direction, teal for incoming and coral for outgoing. Locked, the core makes the window
  * click-through; unlocked, it can be dragged and resized, and locked again from here.
  */
@@ -33,7 +44,30 @@ function CaptionsOverlay({ initial }: CaptionsOverlayProps) {
     initial ?? DEFAULT_OVERLAY,
   );
   const directions = shownDirections(overlay.directions);
-  const captions = useCaptions(directions);
+  const unlocked = !overlay.locked;
+  const both = directions.length > 1;
+  const [size, setSize] = useState(() => ({
+    width: window.innerWidth,
+    height: window.innerHeight,
+  }));
+  useEffect(() => {
+    const resize = () =>
+      setSize({ width: window.innerWidth, height: window.innerHeight });
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
+
+  // Reserve space for two lines per speaker, even when the other speaker
+  // is silent. In a short window fit the type to the available height.
+  const available = size.height - (unlocked ? 64 : 16) - (both ? 8 : 0);
+  const fontSize = Math.min(
+    overlay.fontSize,
+    Math.max(10, Math.floor(available / (both ? 7.4 : 3))),
+  );
+  const fits = useMemo(() => {
+    return measureLine(size.width, fontSize);
+  }, [size.width, fontSize]);
+  const captions = useCaptions(directions, fits);
 
   useEffect(() => {
     let current = true;
@@ -52,9 +86,6 @@ function CaptionsOverlay({ initial }: CaptionsOverlayProps) {
       }
     };
   }, [setPreference]);
-
-  const unlocked = !overlay.locked;
-  const both = directions.length > 1;
 
   function startMove(event: MouseEvent<HTMLDivElement>) {
     if (!unlocked || event.button !== 0) return;
@@ -77,7 +108,7 @@ function CaptionsOverlay({ initial }: CaptionsOverlayProps) {
   }
 
   const style = {
-    "--captions-font-size": `${overlay.fontSize}px`,
+    "--captions-font-size": `${fontSize}px`,
     "--captions-plate": `${overlay.backgroundOpacity}%`,
   } as CSSProperties;
 

@@ -281,6 +281,7 @@ mod tests {
                 () = tokio::time::sleep_until(deadline) => break,
             };
             match output {
+                Some(TranslatorOutput::CaptionUsage { .. }) => unreachable!(),
                 Some(TranslatorOutput::Audio(delta)) => {
                     let loud = !crate::translator::jitter::is_digital_silence(&delta.samples);
                     if loud {

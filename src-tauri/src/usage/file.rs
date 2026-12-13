@@ -2,20 +2,19 @@
 //!
 //! ```json
 //! {
-//!   "version": 1,
+//!   "version": 2,
 //!   "days": {
 //!     "2026-11-20": {
-//!       "incoming": { "seconds": 754.2, "sessions": 2 },
-//!       "outgoing": { "seconds": 120.0, "sessions": 1 }
+//!       "incoming": { "seconds": 754.2, "sessions": 2, "captionSeconds": 0.0, "captionCostUsd": 0.0 },
+//!       "outgoing": { "seconds": 120.0, "sessions": 1, "captionSeconds": 0.0, "captionCostUsd": 0.0 }
 //!     }
 //!   },
 //!   "capOverrideDate": "2026-11-20"
 //! }
 //! ```
 //!
-//! Days are local calendar days (the user's time zone when the audio was sent). Only seconds are
-//! stored; costs are derived from [`super::PRICE_PER_MINUTE_USD`], so a price change applies to
-//! the whole history.
+//! Voice cost follows the audio-minute rate. Text-only seconds and token charges
+//! are tracked separately so earlier days keep their original estimates.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -30,8 +29,8 @@ use crate::persist::{with_suffix, write_atomic};
 /// Current version of the usage file format. Bump it when the shape changes, and add the step
 /// from the previous version to [`migrate`].
 ///
-/// History: 1 = initial format.
-pub const USAGE_VERSION: u32 = 1;
+/// History: 1 = initial format, 2 = text-only duration and cost.
+pub const USAGE_VERSION: u32 = 2;
 
 /// Name of the usage file inside the app config dir.
 pub const USAGE_FILE_NAME: &str = "usage.json";
@@ -42,6 +41,9 @@ pub const USAGE_FILE_NAME: &str = "usage.json";
 pub struct DirectionDay {
     /// Seconds of audio streamed to OpenAI.
     pub seconds: f64,
+    /// Subset of seconds billed by token instead of by audio minute.
+    pub caption_seconds: f64,
+    pub caption_cost_usd: f64,
     /// Sessions that streamed audio that day (a session that spans midnight counts on both).
     pub sessions: u32,
 }
@@ -55,6 +57,14 @@ pub struct DayRecord {
 }
 
 impl DayRecord {
+    pub fn cost_usd(&self) -> f64 {
+        let voice_seconds =
+            self.seconds() - self.incoming.caption_seconds - self.outgoing.caption_seconds;
+        super::cost_usd(voice_seconds.max(0.0))
+            + self.incoming.caption_cost_usd
+            + self.outgoing.caption_cost_usd
+    }
+
     pub fn seconds(&self) -> f64 {
         self.incoming.seconds + self.outgoing.seconds
     }
@@ -102,7 +112,8 @@ pub fn migrate(value: &mut serde_json::Value) -> Result<(), String> {
             "usage file version {version} is newer than this build ({USAGE_VERSION})"
         ));
     }
-    // Steps from older versions go here (`if version == 1 { …; version = 2; }`).
+    // v1 was all voice. DirectionDay defaults both caption counters to zero.
+    let version = if version == 1 { 2 } else { version };
     object.insert("version".into(), version.into());
     Ok(())
 }
@@ -114,6 +125,8 @@ fn sanitize(file: &mut UsageFile) {
             if !(direction.seconds.is_finite() && direction.seconds > 0.0) {
                 direction.seconds = 0.0;
             }
+            direction.caption_seconds = direction.caption_seconds.clamp(0.0, direction.seconds);
+            direction.caption_cost_usd = direction.caption_cost_usd.max(0.0);
         }
     }
 }
@@ -197,6 +210,7 @@ mod tests {
                 incoming: DirectionDay {
                     seconds: 90.5,
                     sessions: 2,
+                    ..DirectionDay::default()
                 },
                 outgoing: DirectionDay::default(),
             },
@@ -206,11 +220,11 @@ mod tests {
         assert_eq!(
             serde_json::to_value(&file).unwrap(),
             json!({
-                "version": 1,
+                "version": 2,
                 "days": {
                     "2026-11-20": {
-                        "incoming": { "seconds": 90.5, "sessions": 2 },
-                        "outgoing": { "seconds": 0.0, "sessions": 0 }
+                        "incoming": { "seconds": 90.5, "sessions": 2, "captionSeconds": 0.0, "captionCostUsd": 0.0 },
+                        "outgoing": { "seconds": 0.0, "sessions": 0, "captionSeconds": 0.0, "captionCostUsd": 0.0 }
                     }
                 },
                 "capOverrideDate": "2026-11-20"
@@ -226,6 +240,7 @@ mod tests {
         file.days.entry(date("2026-11-01")).or_default().outgoing = DirectionDay {
             seconds: 12.25,
             sessions: 1,
+            ..DirectionDay::default()
         };
 
         write(&path, &to_json(&file).unwrap()).unwrap();

@@ -27,8 +27,8 @@ use crate::persist::{with_suffix, write_atomic};
 /// History: 1 = initial format; 2 = adds `uiLanguage`; 3 = adds `spendingCap`; 4 = adds
 /// `voiceActivity`, `closeQuitsApp` and `trayNoticeShown`; 5 = adds `onboardingCompleted`;
 /// 6 = adds `hotkeys` and `outgoing.talkMode`; 7 = adds `overlay` and the `toggleOverlay`
-/// shortcut.
-pub const SETTINGS_VERSION: u32 = 7;
+/// shortcut; 8 = adds captionsOnly per direction, off by default.
+pub const SETTINGS_VERSION: u32 = 8;
 
 /// Name of the settings file inside the app config dir.
 pub const SETTINGS_FILE_NAME: &str = "settings.json";
@@ -163,6 +163,7 @@ pub enum SourceApp {
 #[serde(default, rename_all = "camelCase")]
 pub struct IncomingSettings {
     pub enabled: bool,
+    pub captions_only: bool,
     /// Language the user hears.
     pub target_language: Language,
     pub source_app: SourceApp,
@@ -176,6 +177,7 @@ impl Default for IncomingSettings {
     fn default() -> Self {
         Self {
             enabled: false,
+            captions_only: false,
             target_language: Language::Spanish,
             source_app: SourceApp::AllExceptSelf,
             output_device_id: None,
@@ -200,6 +202,7 @@ pub enum TalkMode {
 #[serde(default, rename_all = "camelCase")]
 pub struct OutgoingSettings {
     pub enabled: bool,
+    pub captions_only: bool,
     /// Language the other participants hear.
     pub target_language: Language,
     /// Microphone to capture; `None` means the system default.
@@ -215,6 +218,7 @@ impl Default for OutgoingSettings {
     fn default() -> Self {
         Self {
             enabled: false,
+            captions_only: false,
             target_language: Language::English,
             input_device_id: None,
             output_device_id: None,
@@ -553,6 +557,17 @@ pub fn migrate(value: &mut serde_json::Value) -> Result<(), String> {
         add_new_default_binding(object, HotkeyAction::ToggleOverlay);
         version = 7;
     }
+    if version == 7 {
+        for direction in ["incoming", "outgoing"] {
+            if let Some(route) = object
+                .get_mut(direction)
+                .and_then(serde_json::Value::as_object_mut)
+            {
+                route.entry("captionsOnly").or_insert(false.into());
+            }
+        }
+        version = 8;
+    }
 
     object.insert("version".into(), version.into());
     Ok(())
@@ -819,10 +834,11 @@ mod tests {
         assert_eq!(
             serde_json::to_value(Settings::default()).unwrap(),
             json!({
-                "version": 7,
+                "version": 8,
                 "uiLanguage": "system",
                 "incoming": {
                     "enabled": false,
+                    "captionsOnly": false,
                     "targetLanguage": "es",
                     "sourceApp": { "kind": "allExceptSelf" },
                     "outputDeviceId": null,
@@ -830,6 +846,7 @@ mod tests {
                 },
                 "outgoing": {
                     "enabled": false,
+                    "captionsOnly": false,
                     "targetLanguage": "en",
                     "inputDeviceId": null,
                     "outputDeviceId": null,
@@ -982,7 +999,7 @@ mod tests {
         assert_eq!(
             value,
             json!({
-                "version": 7,
+                "version": 8,
                 "uiLanguage": "es",
                 "spendingCap": { "dailyUsd": null, "monthlyUsd": null },
                 "voiceActivity": { "pauseWhenSilent": true, "autoOffMinutes": 5 },
@@ -1086,7 +1103,9 @@ mod tests {
         // Everything is kept; only the version, the (off) spending cap, the voice and tray
         // settings and the onboarding flag are new.
         let mut expected = file;
-        expected["version"] = json!(7);
+        expected["version"] = json!(SETTINGS_VERSION);
+        expected["incoming"]["captionsOnly"] = json!(false);
+        expected["outgoing"]["captionsOnly"] = json!(false);
         expected["overlay"] = serde_json::to_value(OverlaySettings::default()).unwrap();
         expected["outgoing"]["talkMode"] = json!("voiceDetection");
         expected["hotkeys"] = serde_json::to_value(HotkeySettings::default()).unwrap();
@@ -1155,7 +1174,7 @@ mod tests {
 
         migrate(&mut value).unwrap();
 
-        assert_eq!(value["version"], json!(7));
+        assert_eq!(value["version"], json!(SETTINGS_VERSION));
         assert_eq!(
             value["voiceActivity"],
             json!({ "pauseWhenSilent": false, "autoOffMinutes": null })
@@ -1251,7 +1270,9 @@ mod tests {
         // Everything is kept; only the version, the (not yet completed) onboarding and the
         // shortcuts (defaults, voice detection) change.
         let mut expected = file;
-        expected["version"] = json!(7);
+        expected["version"] = json!(SETTINGS_VERSION);
+        expected["incoming"]["captionsOnly"] = json!(false);
+        expected["outgoing"]["captionsOnly"] = json!(false);
         expected["overlay"] = serde_json::to_value(OverlaySettings::default()).unwrap();
         expected["onboardingCompleted"] = json!(false);
         expected["outgoing"]["talkMode"] = json!("voiceDetection");
@@ -1276,7 +1297,7 @@ mod tests {
 
         migrate(&mut value).unwrap();
 
-        assert_eq!(value["version"], json!(7));
+        assert_eq!(value["version"], json!(SETTINGS_VERSION));
         assert_eq!(value["onboardingCompleted"], json!(true));
     }
 
@@ -1363,7 +1384,7 @@ mod tests {
 
         migrate(&mut value).unwrap();
 
-        assert_eq!(value["version"], json!(7));
+        assert_eq!(value["version"], json!(SETTINGS_VERSION));
         assert_eq!(
             value["hotkeys"],
             json!({
@@ -1688,7 +1709,9 @@ mod tests {
 
         // Everything is kept; only the version, the (off) overlay and its shortcut are new.
         let mut expected = file;
-        expected["version"] = json!(7);
+        expected["version"] = json!(SETTINGS_VERSION);
+        expected["incoming"]["captionsOnly"] = json!(false);
+        expected["outgoing"]["captionsOnly"] = json!(false);
         expected["overlay"] = json!({
             "enabled": false,
             "directions": "incoming",

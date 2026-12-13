@@ -95,6 +95,7 @@ body {
 .ld-captions__line {
   display: flex;
   flex-direction: column;
+  flex: none;
   max-width: 100%;
   margin: 0;
   padding: 0.15em 0.55em 0.2em;
@@ -128,19 +129,20 @@ body {
 .ld-captions__who {
   color: var(--line-accent);
   font-size: 0.5em;
+  line-height: 1.3;
   font-weight: var(--font-weight-bold);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   text-shadow: var(--shadow-caption-text);
 }
 
-/* The last two lines: older text overflows at the top and is cut. */
+/* Reserve the same space for each speaker so a second voice cannot move the first. */
 .ld-captions__text {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  max-height: calc(2 * var(--line-height-captions) * 1em);
-  overflow: hidden;
+  justify-content: center;
+  min-height: calc(2 * var(--line-height-captions) * 1em);
+  text-wrap: balance;
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-captions);
   text-align: center;

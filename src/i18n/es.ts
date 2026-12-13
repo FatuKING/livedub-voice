@@ -23,11 +23,19 @@ export const es: Messages = {
   },
 
   home: {
+    captionsOnly: "Solo subtítulos",
+    captionTitle: "Subtítulos en {language}",
+    captionLanguage: "Idioma de los subtítulos",
+    output: "Salida",
+    captionReconnect: "Reconectando con OpenAI para recuperar los subtítulos…",
+    captionTalking: "Traduciendo tu voz a texto",
     title: "Inicio",
     description:
       "Dos rutas, una por dirección. Los idiomas y dispositivos se eligen en Configuración.",
     settingsError: "No se pudo cargar la configuración: {error}",
     incoming: {
+      captionHelp:
+        "El audio original conserva su volumen. Para leer sobre el video, activar Subtítulos flotantes.",
       eyebrow: "Entrante · voces de los demás",
       title: "Escuchar a los demás en {language}",
       start: "Iniciar entrante",
@@ -51,6 +59,8 @@ export const es: Messages = {
         "Se perdió la conexión con OpenAI. Reconectando… Mientras tanto, el audio original suena con el volumen bajado y sin traducción.",
     },
     outgoing: {
+      captionHelp:
+        "La traducción se muestra en esta PC. Los demás no reciben voz ni texto de LiveDub.",
       eyebrow: "Saliente · tu voz",
       title: "Que los demás te escuchen en {language}",
       start: "Iniciar saliente",
@@ -165,6 +175,8 @@ export const es: Messages = {
       refreshingApps: "Actualizando…",
       appsError: "No se pudieron listar las apps con audio: {error}",
       headphones: "Auriculares",
+      captionsHint:
+        "Conserva el audio original. OpenAI traduce a texto sin generar voz y cobra por los tokens usados.",
       headphonesHint: "Donde suena la traducción.",
       originalVolume: "Volumen del audio original",
       originalVolumeHint:
@@ -180,6 +192,8 @@ export const es: Messages = {
       targetLanguage: "Idioma en que te escuchan los demás",
       microphone: "Micrófono",
       virtualCable: "Cable virtual",
+      captionsHint:
+        "Muestra la traducción en tu pantalla sin enviar voz al cable virtual. OpenAI cobra por los tokens usados.",
       virtualCableHint:
         "Lado de reproducción de un cable virtual (p. ej. CABLE Input). Su lado de grabación es el micrófono a elegir en la llamada o el juego.",
       virtualCableMissing:
@@ -441,7 +455,7 @@ export const es: Messages = {
     title: "API key",
     ariaLabel: "API key de OpenAI",
     intro:
-      "La key se crea en platform.openai.com → API keys. LiveDub Voice la guarda en el Administrador de credenciales de Windows y solo la envía a OpenAI. Traducir cuesta alrededor de {price} por minuto de audio en cada dirección activa (≈ {hourly}/hora con las dos), y se cobra en tu cuenta de OpenAI.",
+      "La key se crea en platform.openai.com → API keys. LiveDub Voice la guarda en el Administrador de credenciales de Windows y solo la envía a OpenAI. Traducir con voz cuesta alrededor de {price} por minuto de audio en cada dirección activa (≈ {hourly}/hora con las dos), y se cobra en tu cuenta de OpenAI.",
     savedKey: "Key guardada: {key}",
     label: "API key",
     replaceLabel: "Reemplazar la API key",
@@ -491,11 +505,11 @@ export const es: Messages = {
     description:
       "Minutos traducidos y costo estimado, por sesión y a lo largo del tiempo.",
     estimate:
-      "Estimado en esta computadora a {price} por minuto de audio de cada dirección. No es tu factura de OpenAI: la real está en platform.openai.com.",
+      "Estimación local de voz a {price} por minuto de audio y de solo subtítulos según los tokens de audio y texto. La factura está en platform.openai.com.",
     loadError: "No se pudo cargar el uso: {error}",
     emptyTitle: "Todavía no hay uso",
     emptyText:
-      "Al empezar a traducir, aquí aparecen los minutos de cada dirección y su costo estimado. Se cuentan en esta computadora a {price} por minuto de audio; LiveDub Voice no lee tu facturación de OpenAI.",
+      "Al empezar a traducir, aquí aparecen los minutos de cada dirección y su costo estimado. La voz se estima a {price} por minuto de audio y los subtítulos sin voz se calculan por tokens.",
     minutes: {
       one: "{count} minuto",
       other: "{count} minutos",
@@ -631,7 +645,7 @@ export const es: Messages = {
     internal: "Algo falló dentro de LiveDub Voice ({detail}).",
     openai_auth: "OpenAI rechazó la API key.",
     openai_no_model_access:
-      "Esta cuenta de OpenAI no puede usar gpt-realtime-translate.",
+      "Esta cuenta de OpenAI no puede usar el modelo elegido para esta traducción.",
     openai_rate_limited:
       "Se alcanzó el límite de uso de OpenAI. Conviene volver a intentar en un minuto.",
     openai_quota:

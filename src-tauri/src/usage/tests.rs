@@ -316,7 +316,7 @@ fn persists_atomically_and_reloads() {
     assert!(!crate::persist::with_suffix(&path, ".tmp").exists());
     let written: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    assert_eq!(written["version"], 1);
+    assert_eq!(written["version"], 2);
     assert_eq!(written["days"]["2026-11-20"]["incoming"]["seconds"], 42.0);
     assert_eq!(written["capOverrideDate"], "2026-11-20");
 
@@ -582,4 +582,34 @@ async fn reaching_the_cap_stops_both_directions_through_the_manager() {
     // Once the user keeps going for today, starting works again.
     meter.override_today();
     assert!(meter.check_start().is_ok());
+}
+
+#[test]
+fn captions_and_voice_share_the_cap_without_double_charging() {
+    let (meter, _) = meter_at("2026-11-20T10:00:00-03:00", daily(0.04));
+    let meter = Arc::new(meter);
+    meter.begin_session(Direction::Outgoing);
+    meter.record_sent(Direction::Outgoing, 60.0);
+    let (captions, notices) = sink(&meter, Direction::Incoming);
+    captions(status(PipelineState::Connecting));
+    for _ in 0..2 {
+        captions(PipelineEvent::CaptionUsage {
+            seconds: 30.0,
+            cost_usd: 0.004,
+        });
+    }
+    let usage = meter.snapshot();
+    close(usage.today.incoming_seconds, 60.0);
+    close(usage.today.cost_usd, 0.042);
+    close(usage.month.cost_usd, 0.042);
+    close(usage.days[0].cost_usd, 0.042);
+    close(usage.session.incoming.cost_usd, 0.008);
+    assert!(usage.cap.enforced());
+    assert!(
+        notices
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|n| matches!(n, UsageNotice::CapReached(_)))
+    );
 }

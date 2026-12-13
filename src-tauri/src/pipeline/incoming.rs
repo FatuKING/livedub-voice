@@ -20,11 +20,12 @@ use crate::settings::{IncomingSettings, VoiceActivitySettings};
 /// detection shared by both directions).
 pub fn config(settings: &IncomingSettings, voice: &VoiceActivitySettings) -> PipelineConfig {
     PipelineConfig {
+        captions_only: settings.captions_only,
         direction: Direction::Incoming,
         input: InputSource::Apps(settings.source_app.clone()),
         output_device_id: settings.output_device_id.clone(),
         target_language: settings.target_language,
-        original_volume: Some(settings.original_volume),
+        original_volume: (!settings.captions_only).then_some(settings.original_volume),
         reconnect: ReconnectPolicy::default(),
         voice: VoiceConfig::from_settings(voice),
         talk_key: None,
@@ -34,6 +35,9 @@ pub fn config(settings: &IncomingSettings, voice: &VoiceActivitySettings) -> Pip
 /// Checks the headphones against the active devices before starting: a chosen output must be
 /// connected ([`AppError::DeviceMissing`]); none chosen means the system default.
 pub fn check_devices(settings: &IncomingSettings, devices: &[AudioDevice]) -> AppResult<()> {
+    if settings.captions_only {
+        return Ok(());
+    }
     match settings.output_device_id.as_deref() {
         Some(id)
             if !devices
@@ -108,6 +112,7 @@ mod tests {
                 }
             ),
             PipelineConfig {
+                captions_only: false,
                 direction: Direction::Incoming,
                 input: InputSource::Apps(SourceApp::Process {
                     name: "Discord.exe".into()

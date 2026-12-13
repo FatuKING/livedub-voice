@@ -14,6 +14,9 @@
 //! and neither are reconnect gaps. With pausing off it equals the time the session is open and
 //! streaming. It is an estimate: the real bill is on platform.openai.com.
 //!
+//! Captions-only uses the token estimate for each completed response
+//! (`PipelineEvent::CaptionUsage`). Those seconds never incur the voice rate.
+//!
 //! # History
 //!
 //! Seconds are added to the local calendar day (the user's time zone) of the moment they are
@@ -172,7 +175,7 @@ impl PeriodUsage {
     fn add(&mut self, day: &DayRecord) {
         self.incoming_seconds += day.incoming.seconds;
         self.outgoing_seconds += day.outgoing.seconds;
-        self.cost_usd = cost_usd(self.incoming_seconds + self.outgoing_seconds);
+        self.cost_usd += day.cost_usd();
     }
 }
 
@@ -212,6 +215,7 @@ pub struct CapCheck {
 struct Session {
     active: bool,
     seconds: f64,
+    cost_usd: f64,
     /// The pipeline's cumulative `AudioSent` seconds already counted.
     reported: f64,
     /// The last day this session was counted on (in that day's `sessions`).
@@ -300,13 +304,24 @@ impl UsageMeter {
     /// Counts a pipeline's report of `total_seconds` of audio sent since it started (cumulative,
     /// so only what is new is added, to today's local day), and checks the cap.
     pub fn record_sent(&self, direction: Direction, total_seconds: f64) -> CapCheck {
+        self.record(direction, total_seconds, None)
+    }
+
+    // Voice reports are cumulative. A caption report covers one independent response.
+    fn record(&self, direction: Direction, seconds: f64, caption_cost: Option<f64>) -> CapCheck {
         let today = self.today();
         let mut state = self.lock();
         let session = &mut state.sessions[index(direction)];
-        let delta = (total_seconds - session.reported).max(0.0);
-        session.reported = session.reported.max(total_seconds);
+        let delta = if caption_cost.is_some() {
+            seconds
+        } else {
+            let delta = (seconds - session.reported).max(0.0);
+            session.reported = session.reported.max(seconds);
+            delta
+        };
         if delta > 0.0 {
             session.seconds += delta;
+            session.cost_usd += caption_cost.unwrap_or_else(|| cost_usd(delta));
             // A session spanning midnight counts on both days.
             let new_day = session.counted_on != Some(today);
             session.counted_on = Some(today);
@@ -316,6 +331,10 @@ impl UsageMeter {
                 usage.sessions += 1;
             }
             usage.seconds += delta;
+            if let Some(cost) = caption_cost {
+                usage.caption_seconds += delta;
+                usage.caption_cost_usd += cost;
+            }
             state.dirty = true;
         }
         let status = cap_status(&state, today);
@@ -362,7 +381,7 @@ impl UsageMeter {
             SessionUsage {
                 active: session.active,
                 seconds: session.seconds,
-                cost_usd: cost_usd(session.seconds),
+                cost_usd: session.cost_usd,
             }
         };
         let mut today_usage = PeriodUsage::default();
@@ -389,7 +408,7 @@ impl UsageMeter {
                 date: *date,
                 incoming_seconds: day.incoming.seconds,
                 outgoing_seconds: day.outgoing.seconds,
-                cost_usd: cost_usd(day.seconds()),
+                cost_usd: day.cost_usd(),
             })
             .collect();
         UsageSnapshot {
@@ -442,15 +461,13 @@ fn cap_status(state: &MeterState, today: NaiveDate) -> CapStatus {
         .file
         .days
         .get(&today)
-        .map_or(0.0, |day| cost_usd(day.seconds()));
-    let month_usd = cost_usd(
-        state
-            .file
-            .days
-            .range(month_start(today)..=today)
-            .map(|(_, day)| day.seconds())
-            .sum(),
-    );
+        .map_or(0.0, |day| day.cost_usd());
+    let month_usd = state
+        .file
+        .days
+        .range(month_start(today)..=today)
+        .map(|(_, day)| day.cost_usd())
+        .sum();
     let mut closest: Option<(CapPeriod, f64, f64, f64)> = None;
     for (period, cap, spent) in [
         (CapPeriod::Daily, daily_usd, today_usd),
@@ -529,8 +546,12 @@ pub fn metered_sink(
                 }
                 _ => {}
             },
-            PipelineEvent::AudioSent { seconds } => {
-                let check = meter.record_sent(direction, *seconds);
+            PipelineEvent::AudioSent { seconds } | PipelineEvent::CaptionUsage { seconds, .. } => {
+                let check = if let PipelineEvent::CaptionUsage { cost_usd, .. } = &event {
+                    meter.record(direction, *seconds, Some(*cost_usd))
+                } else {
+                    meter.record_sent(direction, *seconds)
+                };
                 notify(UsageNotice::Updated);
                 if check.trip {
                     tracing::warn!(

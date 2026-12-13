@@ -5,7 +5,7 @@
 ### Requirements
 
 - Windows 10 version 2004 or later, or Windows 11 (64-bit).
-- Your own [OpenAI API key](https://platform.openai.com/api-keys). OpenAI bills you for the translated audio (about $0.034 per minute).
+- Your own [OpenAI API key](https://platform.openai.com/api-keys). Voice translation costs about $0.034 per audio minute. Text-only captions are billed by audio and text tokens.
 - To translate your own voice for others: a virtual audio cable such as [VB-CABLE](https://vb-audio.com/Cable/). Translating what you hear needs nothing else.
 
 ### Windows SmartScreen

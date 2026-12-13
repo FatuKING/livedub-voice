@@ -27,11 +27,19 @@ export const en = {
   },
 
   home: {
+    captionsOnly: "Captions only",
+    captionTitle: "Captions in {language}",
+    captionLanguage: "Caption language",
+    output: "Output",
+    captionReconnect: "Reconnecting to OpenAI for captions…",
+    captionTalking: "Translating your speech to text",
     title: "Home",
     description:
       "Two routes, one for each direction. Choose languages and devices in Settings.",
     settingsError: "Could not load settings: {error}",
     incoming: {
+      captionHelp:
+        "Original audio stays at its usual volume. Turn on the captions overlay to read over video.",
       eyebrow: "Incoming · others → you",
       title: "Hear others in {language}",
       start: "Start incoming",
@@ -55,6 +63,8 @@ export const en = {
         "Lost the connection to OpenAI. Reconnecting… Until then the original audio plays at its lowered volume, without translation.",
     },
     outgoing: {
+      captionHelp:
+        "Only you see these captions. LiveDub sends no voice or text to others.",
       eyebrow: "Outgoing · you → others",
       title: "Others hear you in {language}",
       start: "Start outgoing",
@@ -171,6 +181,8 @@ export const en = {
       refreshingApps: "Refreshing…",
       appsError: "Could not list the apps playing audio: {error}",
       headphones: "Headphones",
+      captionsHint:
+        "Keep the original audio. OpenAI translates to text without generating voice and bills by token.",
       headphonesHint: "Where you hear the translation.",
       originalVolume: "Original audio volume",
       originalVolumeHint:
@@ -186,6 +198,8 @@ export const en = {
       targetLanguage: "Translate you into",
       microphone: "Microphone",
       virtualCable: "Virtual cable",
+      captionsHint:
+        "Show the translation on your screen without sending voice to a virtual cable. OpenAI bills by token.",
       virtualCableHint:
         "Playback side of a virtual cable (e.g. CABLE Input). Pick its recording side as the mic in your call or game.",
       virtualCableMissing:
@@ -444,7 +458,7 @@ export const en = {
     title: "API key",
     ariaLabel: "OpenAI API key",
     intro:
-      "Create a key at platform.openai.com → API keys. LiveDub Voice stores it in Windows Credential Manager and only sends it to OpenAI. Translation costs about {price} per audio minute for each active direction (≈ {hourly}/hour with both on), billed to your OpenAI account.",
+      "Create a key at platform.openai.com → API keys. LiveDub Voice stores it in Windows Credential Manager and only sends it to OpenAI. Voice translation costs about {price} per audio minute for each active direction (≈ {hourly}/hour with both on), billed to your OpenAI account.",
     savedKey: "Saved key: {key}",
     label: "API key",
     replaceLabel: "Replace API key",
@@ -494,11 +508,11 @@ export const en = {
     description:
       "Minutes translated and estimated cost, per session and over time.",
     estimate:
-      "Estimated on this computer at {price} per audio minute of each direction. This is not your OpenAI bill: the real one is on platform.openai.com.",
+      "Voice is estimated at {price} per audio minute. Text-only captions are estimated from audio and text tokens. This is not your OpenAI bill. See platform.openai.com for actual charges.",
     loadError: "Could not load usage: {error}",
     emptyTitle: "No usage yet",
     emptyText:
-      "Once you start translating, the minutes for each direction and their estimated cost show up here. They are counted on this computer at {price} per audio minute; LiveDub Voice does not read your OpenAI billing.",
+      "Once you start translating, the minutes for each direction and their estimated cost show up here. Voice costs about {price} per audio minute. Text-only captions are billed by token.",
     minutes: {
       one: "{count} minute",
       other: "{count} minutes",
@@ -637,7 +651,7 @@ export const en = {
     internal: "Something went wrong inside LiveDub Voice ({detail}).",
     openai_auth: "OpenAI rejected the API key.",
     openai_no_model_access:
-      "This OpenAI account cannot use gpt-realtime-translate.",
+      "This OpenAI account cannot use the selected translation model.",
     openai_rate_limited: "OpenAI rate limit reached. Try again in a minute.",
     openai_quota:
       "Your OpenAI account has no credits or quota left. Check billing on platform.openai.com.",

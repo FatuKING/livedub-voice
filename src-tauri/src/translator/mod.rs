@@ -22,6 +22,7 @@
 //! logged, and error messages are built from fixed text (plus server messages with anything that
 //! looks like a key removed).
 
+mod captions;
 pub mod events;
 pub mod fake;
 pub mod jitter;
@@ -34,6 +35,7 @@ use std::time::Duration;
 
 use tokio_tungstenite::tungstenite::http::HeaderMap;
 
+pub use captions::CaptionTranslator;
 pub use fake::{FAKE_TRANSLATOR_ENV, FakeMode, FakeTranslator};
 pub use jitter::JitterBuffer;
 pub use live::{AudioInput, LiveSession, Translator};
@@ -63,7 +65,7 @@ pub enum TranslatorError {
     Auth,
 
     /// The key is valid but the account cannot use the model (HTTP 403/404). Fatal.
-    #[error("this OpenAI account cannot use gpt-realtime-translate")]
+    #[error("this OpenAI account cannot use the selected model")]
     NoModelAccess,
 
     /// The account has no credits or quota left (`insufficient_quota`, billing). Fatal.
@@ -209,6 +211,7 @@ impl TranslatorError {
             | "service_unavailable"
             | "overloaded"
             | "openai_server" => Self::Server(message),
+            "openai_protocol" => Self::Protocol(message),
             "network" => Self::Network(message),
             "translator_closed" => Self::Closed,
             _ => Self::Api { code, message },

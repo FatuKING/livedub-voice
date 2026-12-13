@@ -320,8 +320,19 @@ function SettingsForm() {
             checked={incoming.enabled}
             onChange={(enabled) => updateIncoming({ enabled })}
           />
+          <Toggle
+            direction="incoming"
+            label={t("home.captionsOnly")}
+            hint={t("settings.incoming.captionsHint")}
+            checked={incoming.captionsOnly}
+            onChange={(captionsOnly) => updateIncoming({ captionsOnly })}
+          />
           <Select
-            label={t("settings.incoming.targetLanguage")}
+            label={
+              incoming.captionsOnly
+                ? t("home.captionLanguage")
+                : t("settings.incoming.targetLanguage")
+            }
             value={incoming.targetLanguage}
             options={languageOptions(locale)}
             onChange={(targetLanguage) => updateIncoming({ targetLanguage })}
@@ -330,28 +341,34 @@ function SettingsForm() {
             value={incoming.sourceApp}
             onChange={(sourceApp) => updateIncoming({ sourceApp })}
           />
-          <Select
-            label={t("settings.incoming.headphones")}
-            hint={t("settings.incoming.headphonesHint")}
-            value={incoming.outputDeviceId ?? SYSTEM_DEFAULT_VALUE}
-            options={deviceOptions({
-              devices,
-              kind: "output",
-              savedId: incoming.outputDeviceId,
-              t,
-            })}
-            onChange={(value) =>
-              updateIncoming({ outputDeviceId: deviceIdFromValue(value) })
-            }
-          />
-          <Slider
-            direction="incoming"
-            label={t("settings.incoming.originalVolume")}
-            hint={t("settings.incoming.originalVolumeHint")}
-            value={incoming.originalVolume}
-            formatValue={(value) => format.percent(value / 100)}
-            onChange={(originalVolume) => updateIncoming({ originalVolume })}
-          />
+          {!incoming.captionsOnly && (
+            <>
+              <Select
+                label={t("settings.incoming.headphones")}
+                hint={t("settings.incoming.headphonesHint")}
+                value={incoming.outputDeviceId ?? SYSTEM_DEFAULT_VALUE}
+                options={deviceOptions({
+                  devices,
+                  kind: "output",
+                  savedId: incoming.outputDeviceId,
+                  t,
+                })}
+                onChange={(value) =>
+                  updateIncoming({ outputDeviceId: deviceIdFromValue(value) })
+                }
+              />
+              <Slider
+                direction="incoming"
+                label={t("settings.incoming.originalVolume")}
+                hint={t("settings.incoming.originalVolumeHint")}
+                value={incoming.originalVolume}
+                formatValue={(value) => format.percent(value / 100)}
+                onChange={(originalVolume) =>
+                  updateIncoming({ originalVolume })
+                }
+              />
+            </>
+          )}
         </Card>
 
         <Card
@@ -378,8 +395,19 @@ function SettingsForm() {
             checked={outgoing.enabled}
             onChange={(enabled) => updateOutgoing({ enabled })}
           />
+          <Toggle
+            direction="outgoing"
+            label={t("home.captionsOnly")}
+            hint={t("settings.outgoing.captionsHint")}
+            checked={outgoing.captionsOnly}
+            onChange={(captionsOnly) => updateOutgoing({ captionsOnly })}
+          />
           <Select
-            label={t("settings.outgoing.targetLanguage")}
+            label={
+              outgoing.captionsOnly
+                ? t("home.captionLanguage")
+                : t("settings.outgoing.targetLanguage")
+            }
             value={outgoing.targetLanguage}
             options={languageOptions(locale)}
             onChange={(targetLanguage) => updateOutgoing({ targetLanguage })}
@@ -397,25 +425,27 @@ function SettingsForm() {
               updateOutgoing({ inputDeviceId: deviceIdFromValue(value) })
             }
           />
-          <Select
-            label={t("settings.outgoing.virtualCable")}
-            hint={
-              missingCable
-                ? t("settings.outgoing.virtualCableMissing")
-                : t("settings.outgoing.virtualCableHint")
-            }
-            value={outgoing.outputDeviceId ?? SYSTEM_DEFAULT_VALUE}
-            options={deviceOptions({
-              devices,
-              kind: "output",
-              savedId: outgoing.outputDeviceId,
-              cablesFirst: true,
-              t,
-            })}
-            onChange={(value) =>
-              updateOutgoing({ outputDeviceId: deviceIdFromValue(value) })
-            }
-          />
+          {!outgoing.captionsOnly && (
+            <Select
+              label={t("settings.outgoing.virtualCable")}
+              hint={
+                missingCable
+                  ? t("settings.outgoing.virtualCableMissing")
+                  : t("settings.outgoing.virtualCableHint")
+              }
+              value={outgoing.outputDeviceId ?? SYSTEM_DEFAULT_VALUE}
+              options={deviceOptions({
+                devices,
+                kind: "output",
+                savedId: outgoing.outputDeviceId,
+                cablesFirst: true,
+                t,
+              })}
+              onChange={(value) =>
+                updateOutgoing({ outputDeviceId: deviceIdFromValue(value) })
+              }
+            />
+          )}
           <SegmentedControl
             direction="outgoing"
             label={t("settings.outgoing.talkMode")}

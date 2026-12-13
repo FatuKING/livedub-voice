@@ -19,10 +19,10 @@ use super::{TRANSLATIONS_URL, TranslatorError, redact_secrets, retry_after_heade
 use crate::credentials::ApiKey;
 use crate::settings::Language;
 
-type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
+pub(super) type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 /// How long the handshake and the session setup may take.
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+pub(super) const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// How long to wait for `session.closed` after sending `session.close`.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(15);
@@ -69,6 +69,8 @@ pub enum TranslatorOutput {
     InputTranscriptDelta(String),
     /// Translated transcript text (append-only delta).
     OutputTranscriptDelta(String),
+    /// One text-only request, priced from response.done usage.
+    CaptionUsage { samples: usize, cost_nanos: u64 },
     /// OpenAI reported an error. The session may keep going; `Closed` follows if it does not.
     Error { code: String, message: String },
     /// The session ended. Always the last output.
@@ -204,20 +206,7 @@ pub(crate) async fn connect_with(
     target_language: Language,
     liveness: Liveness,
 ) -> Result<TranslatorSession, TranslatorError> {
-    let mut request = url
-        .into_client_request()
-        .map_err(|error| TranslatorError::Protocol(format!("invalid endpoint: {error}")))?;
-    let mut auth = HeaderValue::from_str(&format!("Bearer {}", api_key.expose()))
-        .map_err(|_| TranslatorError::Auth)?;
-    auth.set_sensitive(true);
-    request.headers_mut().insert(AUTHORIZATION, auth);
-
-    let (mut socket, _response) =
-        timeout(CONNECT_TIMEOUT, tokio_tungstenite::connect_async(request))
-            .await
-            .map_err(|_| TranslatorError::Network("connection timed out".into()))?
-            .map_err(handshake_error)?;
-
+    let mut socket = open_socket(url, api_key).await?;
     let session_id = timeout(CONNECT_TIMEOUT, setup(&mut socket, target_language))
         .await
         .map_err(|_| TranslatorError::Network("session setup timed out".into()))??;
@@ -239,6 +228,23 @@ pub(crate) async fn connect_with(
         session_id,
         task,
     })
+}
+
+pub(super) async fn open_socket(url: &str, api_key: &ApiKey) -> Result<Socket, TranslatorError> {
+    let mut request = url
+        .into_client_request()
+        .map_err(|error| TranslatorError::Protocol(format!("invalid endpoint: {error}")))?;
+    let mut auth = HeaderValue::from_str(&format!("Bearer {}", api_key.expose()))
+        .map_err(|_| TranslatorError::Auth)?;
+    auth.set_sensitive(true);
+    request.headers_mut().insert(AUTHORIZATION, auth);
+
+    let (socket, _response) = timeout(CONNECT_TIMEOUT, tokio_tungstenite::connect_async(request))
+        .await
+        .map_err(|_| TranslatorError::Network("connection timed out".into()))?
+        .map_err(handshake_error)?;
+
+    Ok(socket)
 }
 
 /// Maps a failed handshake to a key-free error.
@@ -264,7 +270,10 @@ async fn setup(
     target_language: Language,
 ) -> Result<Option<String>, TranslatorError> {
     send_event(socket, &ClientEvent::session_update(target_language)).await?;
+    wait_for_setup(socket).await
+}
 
+pub(super) async fn wait_for_setup(socket: &mut Socket) -> Result<Option<String>, TranslatorError> {
     let mut session_id = None;
     while let Some(message) = socket.next().await {
         let message = message.map_err(|error| TranslatorError::Network(error.to_string()))?;

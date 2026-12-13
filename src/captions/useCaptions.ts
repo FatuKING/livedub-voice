@@ -2,18 +2,37 @@ import { useEffect, useReducer } from "react";
 import {
   EMPTY_CAPTIONS,
   captionsReducer,
-  nextFadeIn,
+  nextTickIn,
+  type CaptionsAction,
+  type FitsLine,
   type CaptionsState,
 } from "../lib/captions";
 import type { Direction } from "../lib/languages";
 import { PIPELINES } from "../lib/pipelines";
 
-/**
- * The live captions of `directions`, from their transcript events. A caption fades after a few
- * seconds without new text. Nothing runs between events: one timer waits for the next fade.
- */
-export function useCaptions(directions: readonly Direction[]): CaptionsState {
-  const [captions, dispatch] = useReducer(captionsReducer, EMPTY_CAPTIONS);
+export function useCaptionQueue(fits?: FitsLine) {
+  const [captions, dispatch] = useReducer(
+    (state: CaptionsState, action: CaptionsAction) =>
+      captionsReducer(state, action, fits),
+    EMPTY_CAPTIONS,
+  );
+  useEffect(() => {
+    const wait = nextTickIn(captions, Date.now());
+    if (wait === null) return;
+    const timer = setTimeout(
+      () => dispatch({ type: "tick", at: Date.now() }),
+      wait,
+    );
+    return () => clearTimeout(timer);
+  }, [captions]);
+  return { captions, dispatch };
+}
+
+export function useCaptions(
+  directions: readonly Direction[],
+  fits: FitsLine,
+): CaptionsState {
+  const { captions, dispatch } = useCaptionQueue(fits);
   const key = directions.join(",");
 
   useEffect(() => {
@@ -41,17 +60,6 @@ export function useCaptions(directions: readonly Direction[]): CaptionsState {
         subscription.then((unlisten) => unlisten()).catch(() => undefined);
       }
     };
-  }, [key]);
-
-  useEffect(() => {
-    const wait = nextFadeIn(captions, Date.now());
-    if (wait === null) return;
-    const timer = setTimeout(
-      () => dispatch({ type: "fade", at: Date.now() }),
-      wait,
-    );
-    return () => clearTimeout(timer);
-  }, [captions]);
-
+  }, [key, dispatch]);
   return captions;
 }

@@ -2,134 +2,84 @@ import { describe, expect, it } from "vitest";
 import {
   EMPTY_CAPTIONS,
   FADE_AFTER_MS,
-  MAX_CAPTION_CHARS,
+  PAUSE_MS,
+  MIN_READ_MS,
   captionsReducer,
-  nextFadeIn,
+  nextTickIn,
   shownDirections,
-  trimCaption,
-  type CaptionsAction,
   type CaptionsState,
 } from "./captions";
 
-function run(actions: CaptionsAction[], state = EMPTY_CAPTIONS) {
-  return actions.reduce(captionsReducer, state);
+function delta(
+  state: CaptionsState,
+  text: string,
+  at: number,
+  direction: "incoming" | "outgoing" = "incoming",
+) {
+  return captionsReducer(state, { type: "delta", direction, text, at });
+}
+function tick(state: CaptionsState, at: number) {
+  return captionsReducer(state, { type: "tick", at });
 }
 
-describe("captionsReducer", () => {
-  it("appends deltas to the direction they belong to", () => {
-    const state = run([
-      { type: "delta", direction: "incoming", text: "Hola", at: 0 },
-      { type: "delta", direction: "incoming", text: " a todos,", at: 100 },
-      { type: "delta", direction: "outgoing", text: "Hello", at: 150 },
-    ]);
-    expect(state.incoming).toEqual({
-      text: "Hola a todos,",
-      visible: true,
-      updatedAt: 100,
-    });
-    expect(state.outgoing.text).toBe("Hello");
-  });
-
-  it("keeps only the tail of a long caption, starting at a word", () => {
-    const words = Array.from({ length: 200 }, (_, i) => `word${i}`).join(" ");
-    const state = run([
-      { type: "delta", direction: "incoming", text: words, at: 0 },
-    ]);
-    expect(state.incoming.text.length).toBeLessThanOrEqual(MAX_CAPTION_CHARS);
-    expect(state.incoming.text.endsWith("word199")).toBe(true);
-    expect(state.incoming.text.startsWith("word")).toBe(true);
-  });
-
-  it("fades a caption after a pause, and the next phrase starts fresh", () => {
-    let state = run([
-      { type: "delta", direction: "incoming", text: "First phrase.", at: 0 },
-    ]);
-    state = captionsReducer(state, { type: "fade", at: FADE_AFTER_MS - 1 });
-    expect(state.incoming.visible).toBe(true);
-
-    state = captionsReducer(state, { type: "fade", at: FADE_AFTER_MS });
-    // Hidden, the text kept for the fade-out.
-    expect(state.incoming).toMatchObject({
-      visible: false,
-      text: "First phrase.",
-    });
-
-    state = captionsReducer(state, {
-      type: "delta",
-      direction: "incoming",
-      text: " Second.",
-      at: FADE_AFTER_MS + 2000,
-    });
-    expect(state.incoming).toMatchObject({ visible: true, text: "Second." });
-  });
-
-  it("separates a phrase that follows a short pause with a space", () => {
-    const state = run([
-      { type: "delta", direction: "incoming", text: "How are you?", at: 0 },
-      { type: "delta", direction: "incoming", text: "Fine", at: 2000 },
-      // Within a phrase, deltas are joined as they come ("Fine" + ",").
-      { type: "delta", direction: "incoming", text: ", thanks.", at: 2100 },
-    ]);
-    expect(state.incoming.text).toBe("How are you? Fine, thanks.");
-  });
-
-  it("fades each direction on its own clock", () => {
-    let state = run([
-      { type: "delta", direction: "incoming", text: "Early", at: 0 },
-      { type: "delta", direction: "outgoing", text: "Late", at: 3000 },
-    ]);
-    state = captionsReducer(state, { type: "fade", at: FADE_AFTER_MS });
+describe("fixed captions", () => {
+  it("assembles partial words off screen, then holds a complete cue while new text arrives", () => {
+    let state = delta(EMPTY_CAPTIONS, "Bue", 0);
+    state = delta(state, "nas tardes", 100);
     expect(state.incoming.visible).toBe(false);
-    expect(state.outgoing.visible).toBe(true);
+    expect(nextTickIn(state, 100)).toBe(PAUSE_MS);
+    state = tick(state, 100 + PAUSE_MS);
+    expect(state.incoming.text).toBe("Buenas tardes");
+    state = delta(state, "¿Cómo estás?", 900);
+    const deadline = 100 + PAUSE_MS + MIN_READ_MS;
+    expect(tick(state, deadline - 1).incoming.text).toBe("Buenas tardes");
+    expect(tick(state, deadline).incoming.text).toBe("¿Cómo estás?");
   });
-
-  it("clears a direction when a new session starts", () => {
-    const before = run([
-      { type: "delta", direction: "outgoing", text: "Bye", at: 0 },
-    ]);
-    const after = captionsReducer(before, {
-      type: "clear",
-      direction: "outgoing",
-    });
-    expect(after.outgoing).toEqual(EMPTY_CAPTIONS.outgoing);
-    expect(
-      captionsReducer(after, { type: "clear", direction: "outgoing" }),
-    ).toBe(after);
+  it("allows more time for long text and starts each timer on display", () => {
+    const first =
+      "Cada vez que llegamos a una estación, miramos por la ventana.";
+    let state = delta(EMPTY_CAPTIONS, first, 0);
+    expect(state.incoming.readUntil).toBeGreaterThan(MIN_READ_MS);
+    state = delta(state, "Otra.", 200);
+    state = tick(state, 8000);
+    expect(state.incoming.text).toBe("Otra.");
+    expect(nextTickIn(state, 8000)).toBe(FADE_AFTER_MS);
+    state = tick(state, 8000 + FADE_AFTER_MS);
+    expect(state.incoming.visible).toBe(false);
+    expect(nextTickIn(state, 20000)).toBeNull();
   });
-
-  it("ignores empty text that would only show an empty plate", () => {
-    const state = run([
-      { type: "delta", direction: "incoming", text: "  ", at: 0 },
-    ]);
-    expect(state).toBe(EMPTY_CAPTIONS);
+  it("paginates long speech in order without clipping words or losing characters", () => {
+    for (const source of [
+      "Una tarde caminando por la playa vimos un barco que se acercaba.",
+      "一二三四五六七八九十一二三四五六七八九十。",
+      "😀".repeat(32),
+    ]) {
+      const fits = (line: string) => line.length <= 10;
+      let state = captionsReducer(
+        EMPTY_CAPTIONS,
+        { type: "delta", direction: "incoming", text: source, at: 0 },
+        fits,
+      );
+      const pages = [];
+      for (let at = 0; state.incoming.visible && at < 60000; at += 6000) {
+        pages.push(state.incoming.text);
+        expect(state.incoming.text.length).toBeLessThanOrEqual(21);
+        state = captionsReducer(state, { type: "tick", at: at + 6000 }, fits);
+      }
+      expect(pages.join(source.startsWith("Una") ? " " : "")).toBe(source);
+    }
   });
-});
-
-describe("nextFadeIn", () => {
-  it("is the wait until the soonest visible caption fades", () => {
-    const state: CaptionsState = run([
-      { type: "delta", direction: "incoming", text: "a", at: 1000 },
-      { type: "delta", direction: "outgoing", text: "b", at: 2000 },
-    ]);
-    expect(nextFadeIn(state, 2500)).toBe(FADE_AFTER_MS - 1500);
-    expect(nextFadeIn(state, 99_999)).toBe(0);
+  it("handles a continuous stream before a pause and clears queued text on restart", () => {
+    let state = delta(EMPTY_CAPTIONS, "una palabra ".repeat(14), 0);
+    expect(state.incoming.visible).toBe(true);
+    state = delta(state, "Hi!", 1000, "outgoing");
+    state = captionsReducer(state, { type: "clear", direction: "incoming" });
+    expect(state.incoming).toEqual(EMPTY_CAPTIONS.incoming);
+    expect(state.outgoing.text).toBe("Hi!");
+    expect(nextTickIn(state, 1000)).toBe(FADE_AFTER_MS);
   });
-
-  it("is null when nothing is shown (no timer while idle)", () => {
-    expect(nextFadeIn(EMPTY_CAPTIONS, 0)).toBeNull();
-  });
-});
-
-describe("trimCaption", () => {
-  it("leaves short text alone and cuts long text at a word", () => {
-    expect(trimCaption("short", 10)).toBe("short");
-    expect(trimCaption("one two three four", 10)).toBe("four");
-    expect(trimCaption("abcdefghijklmnop", 5)).toBe("lmnop");
-  });
-});
-
-describe("shownDirections", () => {
-  it("lists incoming first", () => {
+  it("ignores whitespace and orders speakers", () => {
+    expect(delta(EMPTY_CAPTIONS, "  ", 0)).toBe(EMPTY_CAPTIONS);
     expect(shownDirections("both")).toEqual(["incoming", "outgoing"]);
     expect(shownDirections("outgoing")).toEqual(["outgoing"]);
   });

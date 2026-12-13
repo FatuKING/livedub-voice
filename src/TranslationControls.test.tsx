@@ -123,7 +123,7 @@ describe("TranslationControls (outgoing)", () => {
 
     emit("outgoing-transcript", { delta: "Hello" });
     emit("outgoing-transcript", { delta: " everyone," });
-    expect(screen.getByText("Hello everyone,")).toBeInTheDocument();
+    expect(await screen.findByText("Hello everyone,")).toBeInTheDocument();
   });
 
   it("shows that it is finishing the translation while it stops", async () => {
@@ -418,7 +418,7 @@ describe("TranslationControls (incoming)", () => {
     expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow", "67");
     emit("incoming-transcript", { delta: "Hola" });
     emit("incoming-transcript", { delta: " a todos" });
-    expect(screen.getByText("Hola a todos")).toBeInTheDocument();
+    expect(await screen.findByText("Hola a todos")).toBeInTheDocument();
     expect(screen.getByText("What you hear")).toBeInTheDocument();
 
     await vi.waitFor(() =>
