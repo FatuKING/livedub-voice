@@ -1547,10 +1547,14 @@ mod tests {
         let (events, recorded) = recorder();
         let translator = Arc::new(FakeTranslator::echo(Duration::from_millis(100)));
 
-        let pipeline =
-            TranslationPipeline::start(outgoing_config(), translator, io.clone(), events)
-                .await
-                .unwrap();
+        // Measure chunking plus the echo delay on continuous input. Otherwise the gate
+        // releases its pre-roll in the same tick that starts the latency clock, so
+        // part of the first 200 ms chunk has already elapsed.
+        let mut config = outgoing_config();
+        config.voice.pause_when_silent = false;
+        let pipeline = TranslationPipeline::start(config, translator, io.clone(), events)
+            .await
+            .unwrap();
         tokio::time::sleep(Duration::from_millis(1500)).await;
         let latency = pipeline.latency_report();
         pipeline.stop().await;
