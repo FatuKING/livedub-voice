@@ -69,6 +69,7 @@ export type SourceApp =
 /** Incoming direction: other participants → the user's headphones. */
 export interface IncomingSettings {
   enabled: boolean;
+  captionsOnly: boolean;
   /** Language the user hears. */
   targetLanguage: Language;
   sourceApp: SourceApp;
@@ -87,6 +88,7 @@ export type TalkMode = "voiceDetection" | "pushToTalk";
 /** Outgoing direction: the user's microphone → a virtual cable used as mic by the call/game app. */
 export interface OutgoingSettings {
   enabled: boolean;
+  captionsOnly: boolean;
   /** Language the other participants hear. */
   targetLanguage: Language;
   /** Microphone to capture; `null` means the system default. */

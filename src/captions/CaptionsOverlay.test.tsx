@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type EventCallback } from "@tauri-apps/api/event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OverlaySettings } from "../lib/api";
-import { DEFAULT_OVERLAY, FADE_AFTER_MS } from "../lib/captions";
+import { DEFAULT_OVERLAY, FADE_AFTER_MS, PAUSE_MS } from "../lib/captions";
 import { render } from "../test/i18n";
 import CaptionsOverlay from "./CaptionsOverlay";
 
@@ -68,6 +68,10 @@ describe("CaptionsOverlay", () => {
     transcript("incoming", "Hola");
     transcript("incoming", " a todos");
 
+    expect(screen.queryByText("Hola")).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(PAUSE_MS);
+    });
     expect(screen.getByText("Hola a todos")).toBeInTheDocument();
     expect(plate("incoming")).not.toHaveClass("ld-captions__line--hidden");
     expect(handlers.has("outgoing-transcript")).toBe(false);
@@ -76,15 +80,14 @@ describe("CaptionsOverlay", () => {
 
   it("fades a caption out after a few seconds without new text", async () => {
     await show();
-    transcript("incoming", "Buenas tardes");
+    transcript("incoming", "Buenas tardes.");
 
     act(() => {
       vi.advanceTimersByTime(FADE_AFTER_MS - 100);
     });
     expect(plate("incoming")).not.toHaveClass("ld-captions__line--hidden");
 
-    // New text keeps it up.
-    transcript("incoming", ", ¿cómo están?");
+    transcript("incoming", "¿Cómo están?");
     act(() => {
       vi.advanceTimersByTime(FADE_AFTER_MS - 100);
     });
@@ -126,10 +129,10 @@ describe("CaptionsOverlay", () => {
 
   it("clears the old text when a new session connects", async () => {
     await show();
-    transcript("incoming", "Old session");
+    transcript("incoming", "Old session.");
     emit("incoming-status", { state: "connecting", error: null });
 
-    expect(screen.queryByText("Old session")).toBeNull();
+    expect(screen.queryByText("Old session.")).toBeNull();
   });
 
   it("unlocked, shows an example, can be moved and resized, and locks again", async () => {

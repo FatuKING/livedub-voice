@@ -155,10 +155,11 @@ describe("translateError", () => {
 
 describe("I18nProvider", () => {
   const settings: Settings = {
-    version: 7,
+    version: 8,
     uiLanguage: "system",
     incoming: {
       enabled: false,
+      captionsOnly: false,
       targetLanguage: "es",
       sourceApp: { kind: "allExceptSelf" },
       outputDeviceId: null,
@@ -166,6 +167,7 @@ describe("I18nProvider", () => {
     },
     outgoing: {
       enabled: false,
+      captionsOnly: false,
       targetLanguage: "en",
       inputDeviceId: null,
       outputDeviceId: null,

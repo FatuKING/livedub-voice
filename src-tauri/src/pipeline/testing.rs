@@ -428,6 +428,7 @@ pub(crate) fn quick_reconnect(max_attempts: u32) -> ReconnectPolicy {
 /// Microphone -> cable, into English.
 pub(crate) fn outgoing_config() -> PipelineConfig {
     PipelineConfig {
+        captions_only: false,
         direction: Direction::Outgoing,
         input: InputSource::Device(Some("mic".into())),
         output_device_id: Some("cable".into()),
@@ -442,6 +443,7 @@ pub(crate) fn outgoing_config() -> PipelineConfig {
 /// `source` -> headphones, into Spanish, ducked to 20 %.
 pub(crate) fn incoming_config_from(source: SourceApp) -> PipelineConfig {
     PipelineConfig {
+        captions_only: false,
         direction: Direction::Incoming,
         input: InputSource::Apps(source),
         output_device_id: Some("headphones".into()),

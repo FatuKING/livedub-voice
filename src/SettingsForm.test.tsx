@@ -12,10 +12,11 @@ vi.mock("@tauri-apps/api/core", () => ({
 const invokeMock = vi.mocked(invoke);
 
 const defaults: Settings = {
-  version: 7,
+  version: 8,
   uiLanguage: "system",
   incoming: {
     enabled: false,
+    captionsOnly: false,
     targetLanguage: "es",
     sourceApp: { kind: "allExceptSelf" },
     outputDeviceId: null,
@@ -23,6 +24,7 @@ const defaults: Settings = {
   },
   outgoing: {
     enabled: false,
+    captionsOnly: false,
     targetLanguage: "en",
     inputDeviceId: null,
     outputDeviceId: null,
@@ -155,6 +157,30 @@ describe("SettingsForm", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("saves captions independently and preserves the previous voice devices", async () => {
+    mockCore(
+      {
+        ...defaults,
+        incoming: { ...defaults.incoming, outputDeviceId: "speakers" },
+      },
+      [speakers],
+    );
+    render(<SettingsForm />);
+    const [incoming, outgoing] = await screen.findAllByRole("switch", {
+      name: "Captions only",
+    });
+    fireEvent.click(incoming);
+    expect(screen.queryByText("Headphones")).toBeNull();
+    expect(outgoing).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("status");
+    expect(savedSettings().incoming).toMatchObject({
+      captionsOnly: true,
+      outputDeviceId: "speakers",
+    });
+    expect(savedSettings().outgoing.captionsOnly).toBe(false);
+  });
+
   it("offers every target language, localized, with English and Spanish on top", async () => {
     mockCore(defaults, [speakers]);
 
@@ -220,11 +246,12 @@ describe("SettingsForm", () => {
     );
     expect(invokeMock).toHaveBeenCalledWith("save_settings", {
       settings: {
-        version: 7,
+        version: 8,
         // The form saves the language the panel is showing (English here).
         uiLanguage: "en",
         incoming: {
           enabled: true,
+          captionsOnly: false,
           targetLanguage: "es",
           sourceApp: { kind: "process", name: "Discord.exe" },
           outputDeviceId: null,
@@ -232,6 +259,7 @@ describe("SettingsForm", () => {
         },
         outgoing: {
           enabled: false,
+          captionsOnly: false,
           targetLanguage: "es",
           inputDeviceId: null,
           outputDeviceId: "cable-input",

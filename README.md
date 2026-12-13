@@ -49,7 +49,7 @@ Your mic     ─► LiveDub Voice ─► translated into their language ─► v
 - **Stays out of the way:** runs in the system tray, with global keyboard shortcuts and optional push-to-talk that work while a game has the focus.
 - **Panel in English and Spanish**, light and dark theme following Windows.
 
-Translation is done by OpenAI's [`gpt-realtime-translate`](https://developers.openai.com/api/docs/guides/realtime-translation) model with **your own API key**; you pay OpenAI directly for what you use.
+LiveDub Voice uses **your own OpenAI API key**. Voice translation uses [`gpt-realtime-translate`](https://developers.openai.com/api/docs/guides/realtime-translation). **Captions only** uses [`gpt-realtime-2.1-mini`](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini) with text output. You pay OpenAI directly for what you use.
 
 ## Screenshots
 
@@ -186,7 +186,9 @@ Tips:
 
 ## Costs and how to keep them low
 
-OpenAI bills **$0.034 per audio minute, per direction**. If both directions sent audio non-stop, that would be about **$2 per hour per direction, $4 per hour with both**. In practice it is usually much less, because LiveDub Voice only sends audio while someone speaks:
+**Captions only** sends short audio clips to OpenAI and requests text output. The Usage screen estimates the cost from each response's audio input, text input and text output tokens using [OpenAI's rates](https://developers.openai.com/api/docs/pricing). The estimate uses the voice rate if token details are missing. Savings vary with the amount of speech, the number of requests and the length of the translation.
+
+**Voice translation** costs an estimated **$0.034 per audio minute, per direction**. If both directions sent audio non-stop, that would be about **$2 per hour per direction, $4 per hour with both**. In practice it is usually much less, because LiveDub Voice only sends audio while someone speaks:
 
 - **Voice detection** (_Settings → Voice detection → Don't send silence_, on by default): silence is not sent to OpenAI. Each phrase is sent with a short moment before it and about a second after it, so the model can finish it. Steady loud sound, like game music in the incoming direction, counts as voice and is sent.
 - **Auto-off** (_Turn off when nobody speaks_, default 5 minutes): a direction that hears no speech for that long turns itself off, so a forgotten translation doesn't keep running.
@@ -221,7 +223,11 @@ The shortcuts use Windows' `RegisterHotKey`: no keyboard hook and nothing inject
 
 ## Captions overlay
 
-An optional small window on top of your screen that shows the last two lines of the translation: what others say (default), what you say, or both. Turn it on from Home, _Settings → Captions overlay_, the tray menu or `Ctrl+Alt+T`. It never takes the focus from your game.
+Both Home and the floating window hold each caption still for at least two seconds, longer for more text. A short pause or a sentence ending releases the next block once the reading time has passed. The overlay fits up to two lines per speaker.
+
+For a movie or call, select **Settings → Incoming → Captions only**, choose the app and target language, then **Save** and **Start incoming**. Restart that direction if it is running. The original volume stays unchanged. The text can lag by a few seconds while the app collects a phrase (up to four seconds of audio) and waits for the translation. Continuous speech can be split mid-sentence. If you select **Captions only** for outgoing audio, the translation of your microphone appears locally and no audio goes to a virtual cable.
+
+The floating window can show what others say (default), what you say, or both. Turn it on from Home, _Settings → Captions overlay_, the tray menu or `Ctrl+Alt+T`. It never takes the focus from your game.
 
 - **Locked** (default): clicks go through it to the app below. **Unlock to move and resize** it, then press **Lock**. It comes back where you left it, also on a second monitor; **Reset position** puts it back at the bottom of the main screen.
 - Choose the text size and how dark the background is; changes apply at once.
@@ -261,7 +267,7 @@ The connection stays open while nobody speaks. If OpenAI closes it, LiveDub Voic
 No, only Windows 10 (2004+) and 11. Per-app audio capture relies on a Windows API.
 
 **Can I use another AI provider or a local model?**
-Not in v1: LiveDub Voice only uses OpenAI's `gpt-realtime-translate`.
+LiveDub Voice currently uses OpenAI for both voice and text-only translations.
 
 ## Troubleshooting
 
@@ -348,7 +354,7 @@ Please read the [Code of Conduct](CODE_OF_CONDUCT.md), and report security issue
 
 [MIT](LICENSE) © 2026 Facundo Cozzani
 
-- Translation by OpenAI's [`gpt-realtime-translate`](https://developers.openai.com/api/docs/guides/realtime-translation) model.
+- Translation by OpenAI's `gpt-realtime-translate` and `gpt-realtime-2.1-mini` models.
 - [VB-CABLE](https://vb-audio.com/Cable/) by VB-Audio is the virtual cable the guides use.
 
 LiveDub Voice is an independent project, not affiliated with or endorsed by OpenAI, VB-Audio, Discord, Google, Microsoft or WhatsApp. Their names are used only to describe compatibility.

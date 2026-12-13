@@ -1,5 +1,6 @@
 import { Mic, MicOff, Play, Square } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import { useCaptionQueue } from "./captions/useCaptions";
 import Button from "./components/Button";
 import LevelMeter from "./components/LevelMeter";
 import Notice from "./components/Notice";
@@ -24,9 +25,6 @@ const SILENCE: InputLevel = { rms: 0, peak: 0 };
 const IDLE: PipelineStatus = { state: "idle", error: null, reconnect: null };
 const QUIET: VoiceActivity = { speaking: false, sending: false };
 
-/** Translated text kept for the caption area (the tail of the session). */
-const MAX_CAPTION_CHARS = 280;
-
 function tones(direction: Direction): Record<PipelineState, StatusTone> {
   return {
     idle: "neutral",
@@ -41,6 +39,7 @@ function tones(direction: Direction): Record<PipelineState, StatusTone> {
 export interface TranslationControlsProps {
   /** Incoming (others → you, teal) or outgoing (you → others, coral). */
   direction: Direction;
+  captionsOnly?: boolean;
   /** Why Start is disabled (shown with a link to Settings); `null` when it can start. */
   blocked: string | null;
   /** A warning that does not block Start (for example: the output is not a virtual cable). */
@@ -65,6 +64,7 @@ function TranslationControls({
   direction,
   blocked,
   warning = null,
+  captionsOnly = false,
   help,
   onOpenSettings,
   onOpenUsage,
@@ -75,7 +75,8 @@ function TranslationControls({
   const captionsId = useId();
   const [status, setStatus] = useState<PipelineStatus>(IDLE);
   const [level, setLevel] = useState<InputLevel>(SILENCE);
-  const [caption, setCaption] = useState("");
+  const { captions, dispatch } = useCaptionQueue();
+  const caption = captions[direction];
   const [voice, setVoice] = useState<VoiceActivity>(QUIET);
   /** Minutes without speech after which the direction turned itself off, until the next start. */
   const [autoOff, setAutoOff] = useState<number | null>(null);
@@ -112,7 +113,7 @@ function TranslationControls({
     const subscriptions = [
       pipeline.onStatus((next) => {
         if (next.state === "connecting") {
-          setCaption("");
+          dispatch({ type: "clear", direction });
           setAutoOff(null);
         }
         applyStatus(next);
@@ -122,7 +123,7 @@ function TranslationControls({
       }),
       pipeline.onTranscript((delta) => {
         if (!current) return;
-        setCaption((text) => (text + delta).slice(-MAX_CAPTION_CHARS));
+        dispatch({ type: "delta", text: delta, at: Date.now(), direction });
       }),
       pipeline.onVoice((next) => {
         if (current) setVoice(next);
@@ -141,7 +142,7 @@ function TranslationControls({
         subscription.then((unlisten) => unlisten()).catch(() => undefined);
       }
     };
-  }, [pipeline]);
+  }, [pipeline, direction, dispatch]);
 
   const stopping = status.state === "stopping";
   const running = isActive(status.state);
@@ -158,7 +159,7 @@ function TranslationControls({
         setStatus(IDLE);
       } else {
         if (overrideCap) await overrideSpendingCap();
-        setCaption("");
+        dispatch({ type: "clear", direction });
         setAutoOff(null);
         setStatus({ state: "connecting", error: null, reconnect: null });
         await pipeline.start();
@@ -254,7 +255,13 @@ function TranslationControls({
       )}
       {!blocked && warning && <Notice tone="warning">{warning}</Notice>}
       {status.state === "reconnecting" && (
-        <Notice tone="warning">{t(`home.${direction}.reconnecting`)}</Notice>
+        <Notice tone="warning">
+          {t(
+            captionsOnly
+              ? "home.captionReconnect"
+              : `home.${direction}.reconnecting`,
+          )}
+        </Notice>
       )}
       {autoOff !== null && !running && status.state !== "error" && (
         <Notice tone="info">
@@ -286,7 +293,11 @@ function TranslationControls({
           )}
           <span>
             {talkingLive
-              ? t("home.outgoing.pushToTalk.talking")
+              ? t(
+                  captionsOnly
+                    ? "home.captionTalking"
+                    : "home.outgoing.pushToTalk.talking",
+                )
               : t("home.outgoing.pushToTalk.hold", { key: pushToTalkKey })}
           </span>
         </p>
@@ -323,14 +334,16 @@ function TranslationControls({
 
       <div className="ld-translation__captions">
         <span className="ld-translation__captions-label" id={captionsId}>
-          {t(`home.${direction}.captions`)}
+          {t(captionsOnly ? "home.captionsOnly" : `home.${direction}.captions`)}
         </span>
         <p
           className={`ld-translation__caption ld-translation__caption--${direction}`}
           aria-labelledby={captionsId}
           aria-live="polite"
         >
-          {caption || (
+          {caption.visible ? (
+            caption.text
+          ) : (
             <span className="ld-translation__caption-empty">
               {t(`home.${direction}.captionsEmpty`)}
             </span>

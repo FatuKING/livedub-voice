@@ -31,10 +31,11 @@ const NO_CAP: CapStatus = {
 };
 
 const SETTINGS: Settings = {
-  version: 7,
+  version: 8,
   uiLanguage: "en",
   incoming: {
     enabled: false,
+    captionsOnly: false,
     targetLanguage: "es",
     sourceApp: { kind: "allExceptSelf" },
     outputDeviceId: null,
@@ -42,6 +43,7 @@ const SETTINGS: Settings = {
   },
   outgoing: {
     enabled: false,
+    captionsOnly: false,
     targetLanguage: "en",
     inputDeviceId: null,
     outputDeviceId: "cable",

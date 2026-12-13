@@ -44,6 +44,7 @@ const SPEAKERS: AudioDevice = {
 };
 
 interface Setup {
+  captionsOnly?: boolean;
   hasKey?: boolean;
   fakeTranslator?: boolean;
   outputDeviceId?: string | null;
@@ -56,6 +57,7 @@ interface Setup {
 }
 
 function setup({
+  captionsOnly = false,
   hasKey = true,
   fakeTranslator = false,
   outputDeviceId = "cable",
@@ -66,10 +68,11 @@ function setup({
   outgoingState = "idle",
 }: Setup = {}) {
   const settings: Settings = {
-    version: 7,
+    version: 8,
     uiLanguage: "en",
     incoming: {
       enabled: false,
+      captionsOnly,
       targetLanguage: "es",
       sourceApp: { kind: "allExceptSelf" },
       outputDeviceId: headphonesId,
@@ -77,6 +80,7 @@ function setup({
     },
     outgoing: {
       enabled: false,
+      captionsOnly,
       targetLanguage: "en",
       inputDeviceId: "mic",
       outputDeviceId,
@@ -136,6 +140,21 @@ beforeEach(() => {
 });
 
 describe("HomeScreen outgoing route", () => {
+  it("shows captions without headphones or a virtual cable", async () => {
+    setup({
+      captionsOnly: true,
+      headphonesId: "missing",
+      outputDeviceId: null,
+      devices: [MIC],
+    });
+    await screen.findByText("Captions in Spanish");
+    expect(
+      screen.getByRole("button", { name: "Start incoming" }),
+    ).toBeEnabled();
+    expect(startButton()).toBeEnabled();
+    expect(screen.getByText(/Only you see these captions/)).toBeInTheDocument();
+  });
+
   it("can start with a key and a connected cable, showing device names", async () => {
     setup();
 

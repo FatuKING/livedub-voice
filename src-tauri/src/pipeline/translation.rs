@@ -100,7 +100,7 @@ use super::latency::{LatencyEvent, LatencyReport, LatencyTracker, SPEECH_RMS};
 use super::reconnect::{ReconnectError, ReconnectPolicy, reconnect};
 use super::recorder::{InputHealth, SessionRecorder};
 use super::voice::{TalkKey, VoiceActivity, VoiceConfig, VoiceGate};
-use super::{AudioIo, DuckGuard, InputSide, OutputSide, PipelineStatus, StreamGuard};
+use super::{AudioIo, DuckGuard, InputSide, PipelineStatus, StreamGuard};
 use crate::audio::LoopbackTarget;
 use crate::audio::ducking::SharedGain;
 use crate::audio::level::{InputLevel, LEVEL_WINDOW_MS, SharedLevel};
@@ -195,6 +195,8 @@ pub enum PipelineEvent {
     /// when the pipeline stops. With the voice gate, silence that is not appended is not
     /// counted.
     AudioSent { seconds: f64 },
+    /// Duration and estimated token spend of one text-only response.
+    CaptionUsage { seconds: f64, cost_usd: f64 },
     /// The voice indicator changed (whether someone speaks, whether audio is being appended).
     /// Reset to the default when the pipeline stops.
     Voice(VoiceActivity),
@@ -218,6 +220,7 @@ pub enum InputSource {
 /// What a pipeline uses.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PipelineConfig {
+    pub captions_only: bool,
     pub direction: Direction,
     pub input: InputSource,
     /// Where the translation plays; `None` = system default output.
@@ -443,10 +446,12 @@ impl TranslationPipeline {
     ) -> AppResult<Self> {
         let direction = config.direction;
         // The output first: for outgoing it is the device most likely to be missing (the cable).
-        let output = {
+        let output = if config.captions_only {
+            None
+        } else {
             let io = Arc::clone(&io);
             let id = config.output_device_id.clone();
-            blocking(move || io.open_output(id.as_deref())).await?
+            Some(blocking(move || io.open_output(id.as_deref())).await?)
         };
         // The microphone opens now; the apps are only found now (fails fast when the app is not
         // running) and captured once ducked, below.
@@ -462,7 +467,7 @@ impl TranslationPipeline {
         let pending = match pending {
             Ok(pending) => pending,
             Err(error) => {
-                stop_streams(vec![output.stream]).await;
+                stop_streams(output.into_iter().map(|o| o.stream).collect()).await;
                 return Err(error);
             }
         };
@@ -470,7 +475,7 @@ impl TranslationPipeline {
         let session = match translator.start(config.target_language).await {
             Ok(session) => session,
             Err(error) => {
-                let mut streams = vec![output.stream];
+                let mut streams: Vec<_> = output.into_iter().map(|o| o.stream).collect();
                 if let PendingInput::Opened(input) = pending {
                     streams.push(input.stream);
                 }
@@ -501,7 +506,7 @@ impl TranslationPipeline {
                     Ok(input) => (input, ducking),
                     Err(error) => {
                         drop(session);
-                        stop_streams(vec![output.stream]).await;
+                        stop_streams(output.into_iter().map(|o| o.stream).collect()).await;
                         stop_ducking(ducking).await;
                         return Err(error);
                     }
@@ -511,14 +516,22 @@ impl TranslationPipeline {
 
         let converters = ToTranslator::new(input.format.sample_rate, input.format.channels)
             .and_then(|to| {
-                FromTranslator::new(output.format.sample_rate, output.format.channels)
+                output
+                    .as_ref()
+                    .map(|o| FromTranslator::new(o.format.sample_rate, o.format.channels))
+                    .transpose()
                     .map(|from| (to, from))
             });
         let (to_translator, from_translator) = match converters {
             Ok(converters) => converters,
             Err(error) => {
                 drop(session);
-                stop_streams(vec![input.stream, output.stream]).await;
+                stop_streams(
+                    std::iter::once(input.stream)
+                        .chain(output.into_iter().map(|o| o.stream))
+                        .collect(),
+                )
+                .await;
                 stop_ducking(ducking).await;
                 return Err(AppError::Audio(error.to_string()));
             }
@@ -527,7 +540,7 @@ impl TranslationPipeline {
             direction = direction.name(),
             provider = translator.name(),
             input = %input.format,
-            output = %output.format,
+            output = ?output.as_ref().map(|o|o.format),
             language = ?config.target_language,
             ducked = ducking.is_some(),
             "translation started"
@@ -539,16 +552,20 @@ impl TranslationPipeline {
             level,
             stream: input_stream,
         } = input;
-        let OutputSide {
-            producer,
-            format: output_format,
-            stream: output_stream,
-        } = output;
-        let recorder = SessionRecorder::from_env(
-            direction.name(),
-            output_format.sample_rate,
-            output_format.channels,
-        );
+        let (playback, output_stream) = match output.zip(from_translator) {
+            Some((output, converter)) => (
+                Some(Playback {
+                    producer: output.producer,
+                    format: output.format,
+                    converter,
+                }),
+                Some(output.stream),
+            ),
+            None => (None, None),
+        };
+        let recorder = playback.as_ref().and_then(|p| {
+            SessionRecorder::from_env(direction.name(), p.format.sample_rate, p.format.channels)
+        });
         let shared = Arc::new(Shared::new(direction, recorder));
         let gain = ducking.as_ref().map(|ducking| ducking.gain());
         if let Some(gain) = &gain {
@@ -569,9 +586,7 @@ impl TranslationPipeline {
             input: consumer,
             gain,
             to_translator,
-            output: producer,
-            output_format,
-            from_translator,
+            playback,
             shared: Arc::clone(&shared),
             level,
             events: Arc::clone(&events),
@@ -580,7 +595,7 @@ impl TranslationPipeline {
             Ok(pump) => pump,
             Err(error) => {
                 drop(session);
-                stop_streams(vec![input_stream, output_stream]).await;
+                stop_streams(std::iter::once(input_stream).chain(output_stream).collect()).await;
                 let ducked = Arc::clone(&shared);
                 let _ = tokio::task::spawn_blocking(move || ducked.stop_ducking()).await;
                 return Err(error);
@@ -707,7 +722,7 @@ struct Supervisor {
     /// When the current session went live.
     connected_at: tokio::time::Instant,
     input_stream: Box<dyn StreamGuard>,
-    output_stream: Box<dyn StreamGuard>,
+    output_stream: Option<Box<dyn StreamGuard>>,
     pump: Pump,
     shared: Arc<Shared>,
     events: EventSink,
@@ -828,12 +843,23 @@ impl Supervisor {
     fn device_failure(&self) -> Option<String> {
         self.input_stream
             .failure()
-            .or_else(|| self.output_stream.failure())
+            .or_else(|| self.output_stream.as_ref().and_then(|s| s.failure()))
     }
 
     fn on_output(&mut self, output: Option<TranslatorOutput>) -> Next {
         let shared = &self.shared;
         match output {
+            Some(TranslatorOutput::CaptionUsage {
+                samples,
+                cost_nanos,
+            }) => {
+                (self.events)(PipelineEvent::CaptionUsage {
+                    seconds: samples as f64 / f64::from(SAMPLE_RATE),
+                    cost_usd: cost_nanos as f64 / 1e9,
+                });
+                Next::Continue
+            }
+            Some(TranslatorOutput::Audio(_)) if self.output_stream.is_none() => Next::Continue,
             Some(TranslatorOutput::Audio(delta)) => {
                 let at = shared.elapsed();
                 let silent = is_digital_silence(&delta.samples);
@@ -894,6 +920,11 @@ impl Supervisor {
             "translation stopping: finishing the last sentence"
         );
         let deadline = tokio::time::Instant::now() + STOP_DRAIN_LIMIT;
+        if self.output_stream.is_none() {
+            // A text request is flushed on input close. No trailing silence or playback.
+            self.shared.input_done.store(true, Ordering::Relaxed);
+            self.shared.output_drained.store(true, Ordering::Relaxed);
+        }
         self.shared.trailing.store(true, Ordering::Relaxed);
         let mut poll = tokio::time::interval(Duration::from_millis(20));
 
@@ -927,7 +958,12 @@ impl Supervisor {
                     .record_event(json!({ "kind": "output_drained" }));
                 return true;
             }
-            if self.output_stream.failure().is_some() {
+            if self
+                .output_stream
+                .as_ref()
+                .and_then(|s| s.failure())
+                .is_some()
+            {
                 return false;
             }
             tokio::select! {
@@ -1030,8 +1066,9 @@ impl Supervisor {
         let teardown = Arc::clone(&shared);
         let _ = tokio::task::spawn_blocking(move || {
             pump.stop();
-            let mut output_stream = output_stream;
-            output_stream.stop();
+            if let Some(mut stream) = output_stream {
+                stream.stop();
+            }
             teardown.stop_ducking();
         })
         .await;
@@ -1142,6 +1179,12 @@ async fn next_output(session: &mut Option<LiveSession>) -> Option<TranslatorOutp
     }
 }
 
+struct Playback {
+    producer: AudioProducer,
+    format: StreamFormat,
+    converter: FromTranslator,
+}
+
 /// What the pump thread owns.
 struct PumpParts {
     /// Decides what is appended (see the module docs).
@@ -1154,9 +1197,7 @@ struct PumpParts {
     /// Ducking compensation for the captured audio (incoming), see the module docs.
     gain: Option<SharedGain>,
     to_translator: ToTranslator,
-    output: AudioProducer,
-    output_format: StreamFormat,
-    from_translator: FromTranslator,
+    playback: Option<Playback>,
     shared: Arc<Shared>,
     level: SharedLevel,
     events: EventSink,
@@ -1212,10 +1253,11 @@ fn run_pump(mut parts: PumpParts) {
     let mut pcm: Vec<i16> = Vec::with_capacity(samples_for_ms(100));
     let mut gated: Vec<i16> = Vec::with_capacity(samples_for_ms(500));
     let mut translated = vec![0_i16; OUTPUT_CHUNK_SAMPLES];
-    let mut device: Vec<f32> = Vec::with_capacity(
-        parts.output_format.frames_for_ms(20) * usize::from(parts.output_format.channels),
-    );
-    let target_frames = parts.output_format.frames_for_ms(OUTPUT_TARGET_MS);
+    let mut device = Vec::new();
+    let target_frames = parts
+        .playback
+        .as_ref()
+        .map_or(0, |p| p.format.frames_for_ms(OUTPUT_TARGET_MS));
     let level_interval = Duration::from_millis(u64::from(LEVEL_WINDOW_MS));
     let trailing_samples = samples_for_ms(TRAILING_SILENCE.as_millis() as u32) as u64;
     let mut trailing_sent: u64 = 0;
@@ -1307,23 +1349,25 @@ fn run_pump(mut parts: PumpParts) {
 
         // Translator -> output, at the output's pace.
         let mut drained = false;
-        for _ in 0..MAX_FILLS_PER_TICK {
-            if parts.output.queued_frames() >= target_frames {
-                break;
+        if let Some(playback) = &mut parts.playback {
+            for _ in 0..MAX_FILLS_PER_TICK {
+                if playback.producer.queued_frames() >= target_frames {
+                    break;
+                }
+                let wanted = {
+                    let mut jitter = lock(&shared.jitter);
+                    jitter.pull(&mut translated);
+                    drained = jitter.is_drained();
+                    drift_adjust(&jitter)
+                };
+                if (wanted - rate).abs() > 0.000_5 {
+                    rate = playback.converter.set_rate_adjust(wanted);
+                }
+                playback.converter.process(&translated, &mut device);
+                playback.producer.push(&device);
+                shared.record(|recorder| recorder.output(&device));
+                device.clear();
             }
-            let wanted = {
-                let mut jitter = lock(&shared.jitter);
-                jitter.pull(&mut translated);
-                drained = jitter.is_drained();
-                drift_adjust(&jitter)
-            };
-            if (wanted - rate).abs() > 0.000_5 {
-                rate = parts.from_translator.set_rate_adjust(wanted);
-            }
-            parts.from_translator.process(&translated, &mut device);
-            parts.output.push(&device);
-            shared.record(|recorder| recorder.output(&device));
-            device.clear();
         }
 
         let now = Instant::now();
@@ -1342,9 +1386,11 @@ fn run_pump(mut parts: PumpParts) {
             next_level = now + level_interval;
         }
         if now >= next_sent {
-            (parts.events)(PipelineEvent::AudioSent {
-                seconds: seconds(sent_samples),
-            });
+            if parts.playback.is_some() {
+                (parts.events)(PipelineEvent::AudioSent {
+                    seconds: seconds(sent_samples),
+                });
+            }
             let (stats, buffered_ms) = {
                 let jitter = lock(&shared.jitter);
                 (jitter.stats(), jitter.buffered().as_millis() as u64)
@@ -1368,9 +1414,11 @@ fn run_pump(mut parts: PumpParts) {
         }
         std::thread::sleep(TICK);
     }
-    (parts.events)(PipelineEvent::AudioSent {
-        seconds: seconds(sent_samples),
-    });
+    if parts.playback.is_some() {
+        (parts.events)(PipelineEvent::AudioSent {
+            seconds: seconds(sent_samples),
+        });
+    }
 }
 
 /// Output rate factor for the jitter buffer's backlog (audio queued above the prebuffer
@@ -2412,6 +2460,49 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn captions_only_never_opens_playback_or_changes_volume() {
+        let io = Arc::new(MemoryIo {
+            output_opens: false,
+            ..MemoryIo::new()
+        });
+        let (events, recorded) = recorder();
+        let translator = Arc::new(ScriptedTranslator {
+            rejects_key: false,
+            outputs: vec![
+                TranslatorOutput::CaptionUsage {
+                    samples: 24000,
+                    cost_nanos: 500000,
+                },
+                TranslatorOutput::OutputTranscriptDelta("Texto.".into()),
+            ],
+        });
+        let settings = crate::settings::IncomingSettings {
+            captions_only: true,
+            output_device_id: Some("missing".into()),
+            ..Default::default()
+        };
+        assert!(crate::pipeline::incoming::check_devices(&settings, &[]).is_ok());
+        let config = crate::pipeline::incoming::config(&settings, &Default::default());
+        let pipeline = TranslationPipeline::start(config, translator, io.clone(), events)
+            .await
+            .unwrap();
+        pipeline.stop().await;
+        assert!(io.ducking.lock().unwrap().started.is_empty());
+        assert_eq!(io.app_volume(), 1.0);
+        let events = recorded.lock().unwrap();
+        assert!(events.contains(&PipelineEvent::TranscriptDelta("Texto.".into())));
+        assert!(events.contains(&PipelineEvent::CaptionUsage {
+            seconds: 1.0,
+            cost_usd: 0.0005
+        }));
+        assert!(
+            !events
+                .iter()
+                .any(|e| matches!(e, PipelineEvent::AudioSent { .. }))
+        );
+    }
+
+    #[tokio::test]
     async fn incoming_translates_an_app_into_the_headphones_with_the_original_ducked() {
         let io = Arc::new(MemoryIo::new());
         let (events, recorded) = recorder();
@@ -2630,6 +2721,7 @@ mod tests {
             PipelineConfig {
                 direction: Direction::Outgoing,
                 input: InputSource::Device(None),
+                captions_only: false,
                 output_device_id: Some(cable_input),
                 target_language: Language::English,
                 original_volume: None,
@@ -2747,6 +2839,7 @@ mod tests {
                 input: InputSource::Apps(SourceApp::Process {
                     name: "powershell.exe".into(),
                 }),
+                captions_only: false,
                 output_device_id: None,
                 target_language: Language::Spanish,
                 original_volume: Some(20),

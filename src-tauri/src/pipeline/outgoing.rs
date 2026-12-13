@@ -20,6 +20,7 @@ pub fn config(
 ) -> PipelineConfig {
     let push_to_talk = settings.talk_mode == TalkMode::PushToTalk;
     PipelineConfig {
+        captions_only: settings.captions_only,
         direction: Direction::Outgoing,
         input: InputSource::Device(settings.input_device_id.clone()),
         output_device_id: settings.output_device_id.clone(),
@@ -40,6 +41,18 @@ pub fn config(
 /// connected ([`AppError::DeviceMissing`]). Returns whether the output is a known virtual cable:
 /// any other output still works (the user may know better), so it only deserves a warning.
 pub fn check_devices(settings: &OutgoingSettings, devices: &[AudioDevice]) -> AppResult<bool> {
+    if let Some(input_id) = settings.input_device_id.as_deref()
+        && !devices
+            .iter()
+            .any(|device| device.kind == DeviceKind::Input && device.id == input_id)
+    {
+        return Err(AppError::DeviceMissing(
+            "the microphone is not connected".into(),
+        ));
+    }
+    if settings.captions_only {
+        return Ok(true);
+    }
     let output_id = settings
         .output_device_id
         .as_deref()
@@ -50,15 +63,6 @@ pub fn check_devices(settings: &OutgoingSettings, devices: &[AudioDevice]) -> Ap
         .ok_or_else(|| {
             AppError::DeviceMissing("the output device (virtual cable) is not connected".into())
         })?;
-    if let Some(input_id) = settings.input_device_id.as_deref()
-        && !devices
-            .iter()
-            .any(|device| device.kind == DeviceKind::Input && device.id == input_id)
-    {
-        return Err(AppError::DeviceMissing(
-            "the microphone is not connected".into(),
-        ));
-    }
     Ok(output.is_virtual_cable)
 }
 
@@ -114,6 +118,16 @@ mod tests {
     }
 
     #[test]
+    fn captions_require_only_the_selected_microphone() {
+        let settings = OutgoingSettings {
+            captions_only: true,
+            ..outgoing(Some("mic"), None)
+        };
+        assert!(check_devices(&settings, &[]).is_err());
+        assert!(check_devices(&settings, &[device("mic", DeviceKind::Input, false)]).is_ok());
+    }
+
+    #[test]
     fn config_captures_the_microphone_without_ducking() {
         let settings = OutgoingSettings {
             target_language: Language::Japanese,
@@ -130,6 +144,7 @@ mod tests {
                 &TalkKey::default(),
             ),
             PipelineConfig {
+                captions_only: false,
                 direction: Direction::Outgoing,
                 input: InputSource::Device(Some("mic".into())),
                 output_device_id: Some("cable".into()),

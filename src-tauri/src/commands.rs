@@ -22,7 +22,7 @@ use crate::pipeline::{
     incoming, outgoing,
 };
 use crate::settings::{OverlaySettings, Settings, SettingsStore};
-use crate::translator::{FakeTranslator, OpenAiTranslator, Translator};
+use crate::translator::{CaptionTranslator, FakeTranslator, OpenAiTranslator, Translator};
 use crate::tray::{self, TrayLabels};
 use crate::usage::{UsageMeter, UsageNotice, UsageNotify, UsageSnapshot, metered_sink};
 
@@ -469,7 +469,11 @@ pub async fn start_translation(app: &AppHandle, direction: Direction) -> AppResu
     let journal = app.state::<DuckingJournal>().0.clone();
     let prepare = async {
         let settings = store.get()?;
-        let translator = translator(&credentials)?;
+        let captions_only = match direction {
+            Direction::Incoming => settings.incoming.captions_only,
+            Direction::Outgoing => settings.outgoing.captions_only,
+        };
+        let translator = translator(&credentials, captions_only)?;
         let devices = list_audio_devices().await?;
         let plan = match direction {
             Direction::Outgoing => {
@@ -620,12 +624,15 @@ pub fn shut_down_pipelines(app: &AppHandle) {
 
 /// The fake translator when `LIVEDUB_FAKE_TRANSLATOR` is set, OpenAI with the stored key
 /// otherwise.
-fn translator(credentials: &Credentials) -> AppResult<Arc<dyn Translator>> {
+fn translator(credentials: &Credentials, captions_only: bool) -> AppResult<Arc<dyn Translator>> {
     if let Some(fake) = FakeTranslator::from_env() {
         tracing::info!(mode = ?fake.mode(), "using the fake translator");
         return Ok(Arc::new(fake));
     }
     let key = credentials.load()?.ok_or(AppError::NoApiKey)?;
+    if captions_only {
+        return Ok(Arc::new(CaptionTranslator::new(key)));
+    }
     Ok(Arc::new(OpenAiTranslator::new(key)))
 }
 
@@ -658,6 +665,7 @@ fn event_sink(app: AppHandle, direction: Direction, names: EventNames) -> EventS
             PipelineEvent::TranscriptDelta(delta) => {
                 app.emit(names.transcript, TranscriptDelta { delta })
             }
+            PipelineEvent::CaptionUsage { .. } => Ok(()),
             PipelineEvent::AudioSent { seconds } => {
                 app.emit(names.audio_sent, AudioSent { seconds })
             }

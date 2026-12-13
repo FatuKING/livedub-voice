@@ -26,10 +26,11 @@ const openUrlMock = vi.mocked(openUrl);
 const FAKE_KEY = "sk-test-0000000000000000000000abcd";
 
 const SETTINGS: Settings = {
-  version: 7,
+  version: 8,
   uiLanguage: "en",
   incoming: {
     enabled: false,
+    captionsOnly: false,
     targetLanguage: "es",
     sourceApp: { kind: "allExceptSelf" },
     outputDeviceId: null,
@@ -37,6 +38,7 @@ const SETTINGS: Settings = {
   },
   outgoing: {
     enabled: false,
+    captionsOnly: false,
     targetLanguage: "en",
     inputDeviceId: null,
     outputDeviceId: null,

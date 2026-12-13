@@ -38,6 +38,7 @@ const FALLBACK_TARGETS: Record<Direction, Language> = {
 };
 
 interface RouteCardProps {
+  captionsOnly?: boolean;
   direction: Direction;
   target: Language;
   details: { label: string; value: string }[];
@@ -45,13 +46,19 @@ interface RouteCardProps {
   children: ReactNode;
 }
 
-function RouteCard({ direction, target, details, children }: RouteCardProps) {
+function RouteCard({
+  captionsOnly,
+  direction,
+  target,
+  details,
+  children,
+}: RouteCardProps) {
   const { t, locale } = useI18n();
   return (
     <Card
       direction={direction}
       eyebrow={t(`home.${direction}.eyebrow`)}
-      title={t(`home.${direction}.title`, {
+      title={t(captionsOnly ? "home.captionTitle" : `home.${direction}.title`, {
         language: languageName(target, locale),
       })}
     >
@@ -98,7 +105,7 @@ function outgoingBlocker(
   { hasKey, devices }: Readiness,
 ): OutgoingBlocker | null {
   if (hasKey === false) return "noApiKey";
-  if (!settings) return null;
+  if (!settings || settings.outgoing.captionsOnly) return null;
   const outputId = settings.outgoing.outputDeviceId;
   if (outputId === null) return "noOutput";
   if (outputMissing(outputId, devices)) return "outputMissing";
@@ -111,7 +118,11 @@ function incomingBlocker(
 ): IncomingBlocker | null {
   if (hasKey === false) return "noApiKey";
   // No headphones chosen means the system default.
-  if (settings && outputMissing(settings.incoming.outputDeviceId, devices))
+  if (
+    settings &&
+    !settings.incoming.captionsOnly &&
+    outputMissing(settings.incoming.outputDeviceId, devices)
+  )
     return "outputMissing";
   return null;
 }
@@ -218,6 +229,8 @@ function HomeScreen({ onOpenSettings, onOpenUsage }: HomeScreenProps) {
     return readiness.devices?.find((device) => device.id === id)?.name ?? id;
   }
 
+  const incomingText = settings?.incoming.captionsOnly;
+  const outgoingText = settings?.outgoing.captionsOnly;
   const outgoingOutputId = settings?.outgoing.outputDeviceId ?? null;
   const outgoingOutput = readiness.devices?.find(
     (device) => device.kind === "output" && device.id === outgoingOutputId,
@@ -288,32 +301,41 @@ function HomeScreen({ onOpenSettings, onOpenUsage }: HomeScreenProps) {
       <div className="ld-route-grid ld-route-grid--stretch">
         <RouteCard
           direction="incoming"
+          captionsOnly={incomingText}
           target={incomingTarget}
           details={[
             { label: t("home.listensTo"), value: sourceApp },
             {
-              label: t("home.playsOn"),
-              value: settings?.incoming.outputDeviceId
-                ? deviceName(settings.incoming.outputDeviceId)
-                : t("home.defaultDevice"),
+              label: t(incomingText ? "home.output" : "home.playsOn"),
+              value: incomingText
+                ? t("home.captionsOnly")
+                : settings?.incoming.outputDeviceId
+                  ? deviceName(settings.incoming.outputDeviceId)
+                  : t("home.defaultDevice"),
             },
             ...shortcutDetail("incoming"),
           ]}
         >
           <TranslationControls
             direction="incoming"
+            captionsOnly={incomingText}
             blocked={
               incomingBlocked && t(`home.incoming.blocked.${incomingBlocked}`)
             }
-            help={t("home.incoming.help", {
-              volume: format.percent(originalVolume / 100),
-            })}
+            help={
+              incomingText
+                ? t("home.incoming.captionHelp")
+                : t("home.incoming.help", {
+                    volume: format.percent(originalVolume / 100),
+                  })
+            }
             onOpenSettings={onOpenSettings}
             onOpenUsage={onOpenUsage}
           />
         </RouteCard>
         <RouteCard
           direction="outgoing"
+          captionsOnly={outgoingText}
           target={outgoingTarget}
           details={[
             {
@@ -323,25 +345,30 @@ function HomeScreen({ onOpenSettings, onOpenUsage }: HomeScreenProps) {
                 : t("home.defaultMicrophone"),
             },
             {
-              label: t("home.sendsTo"),
-              value: outgoingOutputId
-                ? deviceName(outgoingOutputId)
-                : t("home.notSet"),
+              label: t(outgoingText ? "home.output" : "home.sendsTo"),
+              value: outgoingText
+                ? t("home.captionsOnly")
+                : outgoingOutputId
+                  ? deviceName(outgoingOutputId)
+                  : t("home.notSet"),
             },
             ...shortcutDetail("outgoing"),
           ]}
         >
           <TranslationControls
             direction="outgoing"
+            captionsOnly={outgoingText}
             blocked={
               outgoingBlocked && t(`home.outgoing.blocked.${outgoingBlocked}`)
             }
             warning={
-              outgoingOutput?.isVirtualCable === false
+              !outgoingText && outgoingOutput?.isVirtualCable === false
                 ? t("home.outgoing.notCable")
                 : null
             }
-            help={t("home.outgoing.help")}
+            help={t(
+              outgoingText ? "home.outgoing.captionHelp" : "home.outgoing.help",
+            )}
             onOpenSettings={onOpenSettings}
             onOpenUsage={onOpenUsage}
             pushToTalkKey={

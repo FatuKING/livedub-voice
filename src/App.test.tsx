@@ -115,10 +115,11 @@ describe("App", () => {
     invokeMock.mockImplementation((command) => {
       if (command === "get_settings") {
         return Promise.resolve({
-          version: 7,
+          version: 8,
           uiLanguage: "system",
           incoming: {
             enabled: false,
+            captionsOnly: false,
             targetLanguage: "en",
             sourceApp: { kind: "process", name: "Discord.exe" },
             outputDeviceId: null,
@@ -126,6 +127,7 @@ describe("App", () => {
           },
           outgoing: {
             enabled: false,
+            captionsOnly: false,
             targetLanguage: "es",
             inputDeviceId: null,
             outputDeviceId: null,

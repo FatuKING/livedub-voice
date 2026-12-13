@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "LiveDub Voice",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "io.github.fatuking.livedubvoice",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -39,7 +39,7 @@
     "homepage": "https://github.com/FatuKING/livedub-voice",
     "category": "Utility",
     "shortDescription": "Real-time voice translator for calls and games",
-    "longDescription": "LiveDub Voice translates voice in real time for calls and games on Windows: you hear the other participants in your language, and they hear you in theirs through a virtual microphone. It uses OpenAI's gpt-realtime-translate model with your own API key.",
+    "longDescription": "LiveDub Voice translates voice in real time for calls and games on Windows: you hear the other participants in your language, and they hear you in theirs through a virtual microphone. You can also read translated captions without generating a voice. Both modes use your own OpenAI API key.",
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper",
