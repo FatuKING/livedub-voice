@@ -33,6 +33,9 @@ TASK.md
 .env
 .env.*
 *.pem
+*.key
+*.key.dpapi
+/out/
 
 # Local audio test captures (WAV fixtures elsewhere stay tracked)
 recordings/**/*.wav

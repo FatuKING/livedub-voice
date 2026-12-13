@@ -5,6 +5,30 @@ import type { Messages } from "./types";
  * phrasing, and "tu"/"te", which both share). Product terms stay as they are.
  */
 export const es: Messages = {
+  updates: {
+    title: "Actualizaciones",
+    idle: "Al abrir LiveDub se buscan nuevas versiones en GitHub.",
+    checking: "Buscando actualizaciones…",
+    current: "Ya tienes la última versión.",
+    failed:
+      "No se pudieron buscar actualizaciones. Comprueba tu conexión y vuelve a intentarlo.",
+    check: "Buscar actualizaciones",
+    available: "LiveDub {version} disponible",
+    review: "Ver novedades",
+    later: "Más tarde",
+    now: "Actualizar ahora",
+    restart:
+      "Guarda los cambios pendientes. LiveDub se reiniciará automáticamente y conservará tu configuración, clave e historial.",
+    downloading: "Descargando…",
+    verifying: "Verificando la firma…",
+    installing: "Instalando y reiniciando LiveDub…",
+    busy: "Detén la traducción o la prueba de micrófono antes de actualizar.",
+    download: "La descarga falló. Comprueba tu conexión y vuelve a intentarlo.",
+    verify:
+      "No se pudo verificar la firma o la versión. Por seguridad se canceló la instalación.",
+    install:
+      "No se pudo iniciar la instalación. Cierra otras instancias de LiveDub y vuelve a intentarlo.",
+  },
   app: {
     navLabel: "Principal",
     nav: {

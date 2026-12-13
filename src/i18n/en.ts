@@ -6,6 +6,29 @@
  * also exist in `es.ts` (the type check and a test enforce it).
  */
 export const en = {
+  updates: {
+    title: "Updates",
+    idle: "LiveDub checks GitHub for updates at startup.",
+    checking: "Checking for updates…",
+    current: "You have the latest version.",
+    failed: "Could not check for updates. Check your connection and try again.",
+    check: "Check for updates",
+    available: "LiveDub {version} is available",
+    review: "See what’s new",
+    later: "Later",
+    now: "Update now",
+    restart:
+      "Save any pending changes. LiveDub will restart automatically and keep your settings, API key and history.",
+    downloading: "Downloading…",
+    verifying: "Verifying signature…",
+    installing: "Installing and restarting LiveDub…",
+    busy: "Stop translation or the microphone test before updating.",
+    download: "Download failed. Check your connection and try again.",
+    verify:
+      "Could not verify the signature or version. Installation was canceled for your safety.",
+    install:
+      "Could not start the installer. Close any other instances of LiveDub and try again.",
+  },
   app: {
     navLabel: "Main",
     nav: {

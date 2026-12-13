@@ -73,6 +73,14 @@ impl Monitor {
         Ok(monitor)
     }
 
+    /// A device failure can end the reporter before the panel clears the slot.
+    pub(crate) fn is_running(&self) -> bool {
+        self.reporter
+            .as_ref()
+            .and_then(|reporter| reporter.thread.as_ref())
+            .is_some_and(|thread| !thread.is_finished())
+    }
+
     /// Stops the reporter, playback and capture, waiting for their threads.
     pub fn stop(&mut self) {
         if let Some(mut reporter) = self.reporter.take() {

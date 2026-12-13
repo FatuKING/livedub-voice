@@ -23,6 +23,16 @@
       "csp": null
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEEyNUMxREI3QUQxQzk2MTYKUldRV2xoeXR0eDFjb2h4WkQzbkZxenJFNnIyMUpoWVVPcXROV0RrOFRQRXhHNTdqV05XcFZrQUwK",
+      "endpoints": [
+        "https://github.com/FatuKING/livedub-voice/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": { "installMode": "passive" }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["nsis"],

@@ -2,6 +2,14 @@
 
 Releases are built and published by the [Release workflow](../.github/workflows/release.yml) when a `vX.Y.Z` tag is pushed. Nobody uploads installers by hand.
 
+## Windows updater
+
+Before the first signed release, configure the Actions repository secret `TAURI_SIGNING_PRIVATE_KEY` with the complete Tauri signing key matching `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`. This workflow uses an empty signing password. Keep the key outside the repository and store an encrypted backup separately. Losing the key breaks the upgrade path for existing installs. Never rotate it without a transition release signed with the previous key.
+
+Add plain-text English and Spanish highlights to `.github/update-notes.json` under the version without the leading `v`. Missing translations use a generic notice. The Windows release job signs the versioned NSIS executable with `--app-version`. It verifies the installer and the signed version with the app's public key before generating `latest.json`. Missing or mismatched signing keys block publication. PRs and manual builds never receive the release key.
+
+Release builds check `releases/latest/download/latest.json` after startup and setup. Version 0.1.0 has no feed or updater. Users need to run the first updater-enabled installer manually. Until the first feed is published, manual checks report an error. To smoke-test an upgrade, use a clean Windows user with an older updater-enabled build, postpone the prompt, then accept under Settings. Confirm one restart, preserved data and no second offer. During translation, installation must be blocked.
+
 ## Cutting a release
 
 1. **Bump the version** on a branch and merge it through a PR:
@@ -16,7 +24,7 @@ Releases are built and published by the [Release workflow](../.github/workflows/
 
    `pnpm version:bump` writes the version into the four files that carry it: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and the app's entry in `src-tauri/Cargo.lock`. To do it by hand, edit the first three and run `cargo check` in `src-tauri/`, which updates the lock file; `pnpm version:check` says whether they agree.
 
-   The PR touches `tauri.conf.json`, so it also runs the Release workflow as a dry run: its `build` job must pass, and its artifact holds the installer, `SHA256SUMS.txt` and the release notes exactly as they will be published.
+   The PR touches `tauri.conf.json`, so it also runs the Release workflow as a dry run: its `build` job must pass, and its artifact holds the installer, `SHA256SUMS.txt` and the release notes. Signing and feed generation run only for release tags.
 
 2. **Squash-merge the PR**, then tag the merge commit on `main` and push the tag:
 
@@ -39,11 +47,13 @@ A tag with a pre-release suffix — `v0.2.0-beta.1`, `v0.2.0-rc.1` — publishes
 
 ## Release assets and links
 
-| Asset                                   | What it is                                                                       |
-| --------------------------------------- | -------------------------------------------------------------------------------- |
-| `LiveDub-Voice_<version>_x64-setup.exe` | The NSIS installer                                                               |
-| `LiveDub-Voice_x64-setup.exe`           | The same file under a name that never changes                                    |
-| `SHA256SUMS.txt`                        | SHA-256 of both installers, in `sha256sum -c` format (also in the release notes) |
+| Asset                                       | What it is                                                                       |
+| ------------------------------------------- | -------------------------------------------------------------------------------- |
+| `LiveDub-Voice_<version>_x64-setup.exe`     | The NSIS installer                                                               |
+| `LiveDub-Voice_x64-setup.exe`               | The same file under a name that never changes                                    |
+| `latest.json`                               | Windows x64 update feed with release highlights and the signature                |
+| `LiveDub-Voice_<version>_x64-setup.exe.sig` | Tauri updater signature bound to the version                                     |
+| `SHA256SUMS.txt`                            | SHA-256 of both installers, in `sha256sum -c` format (also in the release notes) |
 
 The names never contain spaces (the Tauri bundler's own name, `LiveDub Voice_<version>_x64-setup.exe`, is renamed). Links that keep working across releases:
 
@@ -63,7 +73,7 @@ To fix the notes of a published release, edit them on GitHub. To rebuild the ass
 
 The `build` job runs without publishing when:
 
-- a PR changes the release workflow, the notes header, `scripts/version.mjs`, `src-tauri/tauri.conf.json` or `src-tauri/installer/`;
+- a PR changes the release workflow, the notes header, update highlights, `scripts/updater.mjs`, `src-tauri/src/updates.rs`, `scripts/version.mjs`, `src-tauri/tauri.conf.json` or `src-tauri/installer/`;
 - someone starts the workflow by hand (_Actions → Release → Run workflow_, on any branch).
 
 Only a pushed `v*` tag runs the `publish` job, the only job allowed to write to the repository.
@@ -72,4 +82,4 @@ A manual run on `main` also warms the Rust build cache that tag builds use.
 
 ## Code signing
 
-The installer is **not signed** yet, so SmartScreen warns on first run. When a code-signing certificate exists: add the signing step marked `TODO(code signing)` in the workflow (Tauri's `bundle.windows.signCommand` or `certificateThumbprint`, secrets only in the `build` job), and drop the SmartScreen note from the release notes header and the README.
+Tauri verifies updater signatures inside the app. The installer still lacks a Windows Authenticode certificate, so SmartScreen may warn on first run. When a code-signing certificate exists: add the signing step marked `TODO(code signing)` in the workflow (Tauri's `bundle.windows.signCommand` or `certificateThumbprint`, secrets only in the `build` job), and drop the SmartScreen note from the release notes header and the README.

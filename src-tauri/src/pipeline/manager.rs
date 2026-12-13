@@ -56,6 +56,20 @@ impl PipelineManager {
         Self::default()
     }
 
+    /// Hold both slots during installer handoff so a shortcut cannot start a call
+    /// between the idle check and process exit. A start or stop in flight is busy too.
+    pub(crate) fn while_idle<T>(&self, action: impl FnOnce() -> T) -> Option<T> {
+        let incoming = self.incoming.pipeline.try_lock().ok()?;
+        let outgoing = self.outgoing.pipeline.try_lock().ok()?;
+        if self.closing.load(Ordering::SeqCst)
+            || incoming.as_ref().is_some_and(|p| !p.is_finished())
+            || outgoing.as_ref().is_some_and(|p| !p.is_finished())
+        {
+            return None;
+        }
+        Some(action())
+    }
+
     fn slot(&self, direction: Direction) -> &Slot {
         match direction {
             Direction::Incoming => &self.incoming,
@@ -275,6 +289,7 @@ mod tests {
             );
             first.unwrap();
             second.unwrap();
+            assert!(manager.while_idle(|| ()).is_none());
             assert_eq!(
                 manager.status(Direction::Outgoing).state,
                 PipelineState::Live
@@ -286,6 +301,7 @@ mod tests {
             );
             assert_eq!(manager.status(Direction::Outgoing), PipelineStatus::idle());
             assert_nothing_left(&io, &translator, &events);
+            assert_eq!(manager.while_idle(|| 42), Some(42));
         }
 
         // One session and one pair of devices per cycle, never two.
@@ -301,6 +317,26 @@ mod tests {
         assert_eq!(states, cycle.repeat(cycles));
         // The incoming direction was never touched.
         assert_eq!(manager.status(Direction::Incoming), PipelineStatus::idle());
+    }
+
+    #[tokio::test]
+    async fn installer_holds_both_slots_and_skips_in_flight_audio_operations() {
+        let manager = PipelineManager::new();
+        {
+            let _starting = manager.incoming.pipeline.lock().await;
+            assert!(manager.while_idle(|| ()).is_none());
+        }
+        {
+            let _stopping = manager.outgoing.pipeline.lock().await;
+            assert!(manager.while_idle(|| ()).is_none());
+        }
+        assert_eq!(
+            manager.while_idle(|| {
+                assert!(manager.incoming.pipeline.try_lock().is_err());
+                assert!(manager.outgoing.pipeline.try_lock().is_err());
+            }),
+            Some(())
+        );
     }
 
     #[tokio::test]
@@ -334,6 +370,7 @@ mod tests {
         );
         assert_eq!(manager.status(Direction::Outgoing), PipelineStatus::idle());
         assert_eq!(translator.live_sessions(), 1);
+        assert!(manager.while_idle(|| ()).is_none());
         // Stopping a stopped direction does nothing.
         manager.stop(Direction::Outgoing).await;
         manager.stop(Direction::Incoming).await;

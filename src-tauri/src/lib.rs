@@ -12,6 +12,7 @@ pub mod pipeline;
 pub mod settings;
 pub mod translator;
 pub mod tray;
+mod updates;
 pub mod usage;
 
 use std::sync::Arc;
@@ -22,6 +23,8 @@ use tauri::Manager;
 pub fn run() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::PendingUpdate::default())
         // Global shortcuts (RegisterHotKey: no hooks, nothing injected); see `hotkeys`.
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -122,6 +125,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
+            updates::check_for_update,
+            updates::install_update,
             commands::get_settings,
             commands::save_settings,
             commands::get_api_key_status,
