@@ -130,7 +130,8 @@ The `Hash` must match the line for that file in `SHA256SUMS.txt`.
 
 ### Update and uninstall
 
-- **Update:** run the installer of the new version. It replaces the old one and keeps your settings, usage history and API key. If LiveDub Voice is running (also in the tray), the installer offers to close it first.
+- **Update from 0.1.0** by running the new Windows installer once. It replaces the old version and keeps your settings, usage history and API key.
+- **Future updates** appear when you launch LiveDub Voice. Choose **Update now** to download, verify, install and restart, or **Later** to keep working. You can reopen the offer or check again under **Settings → Updates**. Stop translation and microphone tests before installing. Reopening a window from the tray keeps the current session.
 - **Uninstall:** _Windows Settings → Apps → Installed apps → LiveDub Voice → Uninstall_. By default your data is **kept**, so a reinstall picks up where you left off. Tick **"Delete the application data"** in the uninstaller to remove everything:
 
 | What                       | Where                                                 | Kept by default |
@@ -236,6 +237,7 @@ The floating window can show what others say (default), what you say, or both. T
 ## Privacy and consent
 
 - **Audio goes only to OpenAI**, streamed under your API key and [OpenAI's terms](https://openai.com/policies/), and to nobody else. LiveDub Voice keeps no recordings.
+- **Update checks** contact GitHub Releases at startup and on request. They send no audio, API key, settings or usage history. The installer downloads only after you approve it.
 - **No telemetry.** No usage data, analytics or crash reports are collected. Minutes and costs are counted on your computer only.
 - **Your API key** is stored in Windows Credential Manager, never in plain text or in the logs. The panel never even reads it back: it only knows whether a key is set and its last four characters.
 - **Tell the others you use a translator.** The incoming direction sends the voices of the people you talk with to OpenAI. Let them know, and follow the rules of the call, server or game.

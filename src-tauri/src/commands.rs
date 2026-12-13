@@ -1,6 +1,7 @@
 //! Tauri commands exposed to the panel.
 //!
-//! Every command the panel can `invoke` lives here. Commands that can fail return
+//! The updater has a separate, restricted interface in [`crate::updates`].
+//! Commands here that can fail return
 //! [`AppResult`](crate::error::AppResult), so errors reach the panel as `{ code, message }`.
 
 use std::path::PathBuf;
@@ -254,6 +255,15 @@ pub const MONITOR_STOPPED_EVENT: &str = "monitor-stopped";
 /// The running microphone test, if any.
 #[derive(Default)]
 pub struct MonitorState(Mutex<Option<Monitor>>);
+
+impl MonitorState {
+    pub(crate) fn while_idle<T>(&self, action: impl FnOnce() -> T) -> Option<T> {
+        let slot = self.0.try_lock().ok()?;
+        slot.as_ref()
+            .is_none_or(|monitor| !monitor.is_running())
+            .then(action)
+    }
+}
 
 /// Payload of [`MONITOR_STOPPED_EVENT`].
 #[derive(Debug, Clone, Serialize)]

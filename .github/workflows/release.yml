@@ -9,6 +9,7 @@
 # Release assets (names are stable so links to them can be built):
 #   LiveDub-Voice_<version>_x64-setup.exe   the NSIS installer
 #   LiveDub-Voice_x64-setup.exe             the same file, for releases/latest/download/<name>
+#   latest.json and the versioned .exe.sig on tagged releases only
 #   SHA256SUMS.txt                          SHA-256 of both, `sha256sum -c` format
 #
 # Actions are pinned to commit SHAs (the comment says which release) because the publish job
@@ -25,6 +26,9 @@ on:
       - .github/workflows/release.yml
       - .github/release-notes.md
       - scripts/version.mjs
+      - scripts/updater.mjs
+      - .github/update-notes.json
+      - src-tauri/src/updates.rs
       - src-tauri/tauri.conf.json
       - src-tauri/installer/**
   workflow_dispatch:
@@ -147,6 +151,24 @@ jobs:
             echo '```'
           } >> out/release-notes.md
           ls -l out/assets
+
+      - name: Sign and verify the Windows update
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: |
+          set -euo pipefail
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Missing TAURI_SIGNING_PRIVATE_KEY. Refusing to publish an unsigned update."
+            exit 1
+          fi
+          installer="out/assets/LiveDub-Voice_${VERSION}_x64-setup.exe"
+          pnpm tauri signer sign --app-version "$VERSION" "$installer"
+          unset TAURI_SIGNING_PRIVATE_KEY
+          node scripts/updater.mjs "$VERSION"
 
       - name: Upload the release assets
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

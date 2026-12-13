@@ -1,4 +1,5 @@
 import { RotateCcw } from "lucide-react";
+import type { ReactNode } from "react";
 import ApiKeyCard from "../ApiKeyCard";
 import CaptionsOverlayCard from "../CaptionsOverlayCard";
 import Button from "../components/Button";
@@ -11,10 +12,11 @@ import "./screens.css";
 
 export interface SettingsScreenProps {
   /** Opens the first-run setup again. */
+  updates?: ReactNode;
   onRunSetup?: () => void;
 }
 
-function SettingsScreen({ onRunSetup }: SettingsScreenProps) {
+function SettingsScreen({ onRunSetup, updates }: SettingsScreenProps) {
   const t = useT();
   return (
     <>
@@ -23,6 +25,7 @@ function SettingsScreen({ onRunSetup }: SettingsScreenProps) {
         description={t("settings.description")}
       />
       <UiLanguageCard />
+      {updates}
       <ApiKeyCard />
       <SettingsForm />
       <CaptionsOverlayCard />

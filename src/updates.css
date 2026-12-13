@@ -1,0 +1,20 @@
+.ld-updates__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.ld-updates__notes {
+  max-height: 30vh;
+  overflow-y: auto;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.ld-updates__progress {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-2);
+  accent-color: var(--color-incoming);
+}

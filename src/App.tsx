@@ -12,6 +12,7 @@ import Onboarding from "./onboarding/Onboarding";
 import HomeScreen from "./screens/HomeScreen";
 import SettingsScreen from "./screens/SettingsScreen";
 import UsageScreen from "./screens/UsageScreen";
+import { useUpdates } from "./useUpdates";
 import { useTrayLabels } from "./useTrayLabels";
 
 export type Screen = "home" | "settings" | "usage";
@@ -38,6 +39,7 @@ function App({ onboarding: initialOnboarding = null }: AppProps) {
   const contentRef = useRef<HTMLElement>(null);
   const navigated = useRef(false);
   useTrayLabels();
+  const updates = useUpdates(info, !!onboarding);
 
   useEffect(() => {
     getAppInfo()
@@ -117,11 +119,15 @@ function App({ onboarding: initialOnboarding = null }: AppProps) {
             />
           )}
           {screen === "settings" && (
-            <SettingsScreen onRunSetup={() => setOnboarding("full")} />
+            <SettingsScreen
+              updates={updates.card}
+              onRunSetup={() => setOnboarding("full")}
+            />
           )}
           {screen === "usage" && <UsageScreen />}
         </div>
       </main>
+      {updates.dialog}
       <CloseToTrayDialog />
     </div>
   );

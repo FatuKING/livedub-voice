@@ -44,6 +44,7 @@ Out of scope for v1: macOS/Linux, panel translations beyond English/Spanish, voi
 - Low latency: the audio pipeline must not add noticeable delay on top of the model (~1–2 s expected end to end).
 - The API key is stored in Windows Credential Manager, never in plain text or logs. The panel never reads it back: it only gets whether a key is set and its last four characters. The key is checked with a free `GET /v1/models/gpt-realtime-translate` (no tokens spent), so a key on an account without credits still passes until audio is streamed.
 - No telemetry. Audio goes only to OpenAI.
+- **Updates** (`updates.rs`, `src/useUpdates.tsx`) query GitHub Releases once per release startup after setup or on demand in Settings. The main panel can approve the offered version. Rust checks for idle audio, verifies the signed NSIS package and version, then hands off to the installer for restart. Keep the private key out of the repo. See `docs/releasing.md`.
 - No game process injection (must be safe with anti-cheat systems).
 - Low CPU/RAM footprint while gaming.
 
