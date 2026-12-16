@@ -1,6 +1,6 @@
 # Releasing
 
-Releases are built and published by the [Release workflow](../.github/workflows/release.yml) when a `vX.Y.Z` tag is pushed. Nobody uploads installers by hand.
+Merging a version bump into `main` starts the [Release workflow](../.github/workflows/release.yml). It builds and signs the Windows installer, creates the tag at the merged commit and publishes the GitHub Release. Merges with an unchanged app version leave the current release alone.
 
 ## Windows updater
 
@@ -12,34 +12,30 @@ Release builds check `releases/latest/download/latest.json` after startup and se
 
 ## Cutting a release
 
-1. **Bump the version** on a branch and merge it through a PR:
+1. **Bump the version** on the branch you want to release. For example, to prepare 0.2.1 in a separate PR, run
 
    ```bash
    git switch main && git pull
-   git switch -c chore/release-0.2.0
-   pnpm version:bump 0.2.0
-   git commit -am "chore: release 0.2.0"
-   git push -u origin chore/release-0.2.0
+   git switch -c chore/release-0.2.1
+   pnpm version:bump 0.2.1
+   pnpm version:check v0.2.1
+   git commit -am "chore: release 0.2.1"
+   git push -u origin chore/release-0.2.1
    ```
 
    `pnpm version:bump` writes the version into the four files that carry it: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and the app's entry in `src-tauri/Cargo.lock`. To do it by hand, edit the first three and run `cargo check` in `src-tauri/`, which updates the lock file; `pnpm version:check` says whether they agree.
 
-   The PR touches `tauri.conf.json`, so it also runs the Release workflow as a dry run: its `build` job must pass, and its artifact holds the installer, `SHA256SUMS.txt` and the release notes. Signing and feed generation run only for release tags.
+2. **Review the PR and merge it** once the checks and installer preview pass. Include translated highlights in `.github/update-notes.json`. The preview contains the installer, `SHA256SUMS.txt` and release notes.
 
-2. **Squash-merge the PR**, then tag the merge commit on `main` and push the tag:
-
-   ```bash
-   git switch main && git pull
-   pnpm version:check v0.2.0
-   git tag v0.2.0
-   git push origin v0.2.0
-   ```
-
-3. **Watch the run** in the Actions tab (about 15 minutes). When it finishes, the release is on the [Releases page](https://github.com/FatuKING/livedub-voice/releases) with the installer, a version-less copy and `SHA256SUMS.txt`.
+3. **Watch the Release run** in Actions. It compares the version before the entire push with the version in the merged files. After signing succeeds, the publish job creates `v0.2.1` and the [release](https://github.com/FatuKING/livedub-voice/releases) in the same run. The release includes the signed updater feed and both installer filenames.
 
 4. **Smoke-test the published installer** on a clean Windows user (see "Icons and installer" in [CONTRIBUTING.md](../CONTRIBUTING.md)).
 
-The tag must match the version in the files (`v0.2.0` ↔ `0.2.0`) and point at a commit of `main`; otherwise the workflow fails before building and publishes nothing. Only the maintainer pushes tags.
+## Recovery
+
+Re-run the failed workflow after resolving the cause. Check for a partial draft before retrying a failed upload. Published assets stay unchanged on retries. Use a new patch version for a corrected installer.
+
+If a version bump missed the automatic trigger, a maintainer can still push a matching `vX.Y.Z` tag at the exact commit on `main`. The workflow rejects mismatched tags, tags pointing to another commit and attempts to move the stable feed to an older version.
 
 ## Pre-releases
 
@@ -67,16 +63,16 @@ The names never contain spaces (the Tauri bundler's own name, `LiveDub Voice_<ve
 
 The notes start with a fixed header from [`.github/release-notes.md`](../.github/release-notes.md) (download link, requirements, the SmartScreen note and the checksums) and continue with GitHub's generated notes: the PRs merged since the previous tag and new contributors. Good PR titles make good release notes. To change the header, edit that file; `{{VERSION}}`, `{{TAG}}` and `{{REPOSITORY}}` are filled in by the workflow.
 
-To fix the notes of a published release, edit them on GitHub. To rebuild the assets of a release, re-run the workflow run of its tag: the publish job replaces the assets of an existing release and leaves its notes alone.
+To fix the notes of a published release, edit them on GitHub.
 
 ## Dry runs
 
 The `build` job runs without publishing when:
 
-- a PR changes the release workflow, the notes header, update highlights, `scripts/updater.mjs`, `src-tauri/src/updates.rs`, `scripts/version.mjs`, `src-tauri/tauri.conf.json` or `src-tauri/installer/`;
+- a PR changes the release workflow, the notes header, update highlights, `scripts/release-plan.mjs`, `scripts/updater.mjs`, `src-tauri/src/updates.rs`, `scripts/version.mjs`, `src-tauri/tauri.conf.json` or `src-tauri/installer/`;
 - someone starts the workflow by hand (_Actions → Release → Run workflow_, on any branch).
 
-Only a pushed `v*` tag runs the `publish` job, the only job allowed to write to the repository.
+Only version changes pushed to `main` and matching recovery tags run the `publish` job. Only this job can write to the repository.
 
 A manual run on `main` also warms the Rust build cache that tag builds use.
 
